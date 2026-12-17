@@ -519,6 +519,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     } catch (_) {}
 
     bool savedCloud = false;
+    String? cloudErr;
     if (widget.user != null) {
       try {
         await FirebaseFirestore.instance
@@ -527,8 +528,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             .timeout(const Duration(seconds: 6));
         savedCloud = true;
         await _loadSavedCharts();
-      } catch (_) {
-        // Fallback already saved locally per user
+      } catch (e) {
+        cloudErr = e.toString();
       }
     }
 
@@ -538,7 +539,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           content: Text(
             savedCloud
                 ? '${I18n.t(widget.lang, 'savedSuccess')} (Cloud)'
-                : I18n.t(widget.lang, 'savedSuccess'),
+                : cloudErr != null
+                    ? '${I18n.t(widget.lang, 'savedSuccess')} (Local only: Firestore Rules check)'
+                    : I18n.t(widget.lang, 'savedSuccess'),
           ),
         ),
       );
@@ -603,17 +606,26 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       PlatformHelper.setLocalStorage('echo_lanka_local_ratings', jsonEncode(list));
     } catch (_) {}
 
+    String? ratingErr;
     try {
       await FirebaseFirestore.instance
           .collection('ratings')
           .add(rec)
           .timeout(const Duration(seconds: 6));
-    } catch (_) {}
+    } catch (e) {
+      ratingErr = e.toString();
+    }
 
     if (mounted) {
       setState(() => _ratingSubmitted = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18n.t(widget.lang, 'rateThankYou'))),
+        SnackBar(
+          content: Text(
+            ratingErr == null
+                ? '${I18n.t(widget.lang, 'rateThankYou')} (Cloud)'
+                : '${I18n.t(widget.lang, 'rateThankYou')} (Local)',
+          ),
+        ),
       );
     }
   }
