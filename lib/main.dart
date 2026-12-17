@@ -1,0 +1,1609 @@
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:web/web.dart' as web;
+
+import 'astrology_engine.dart';
+import 'firebase_options.dart';
+import 'i18n.dart';
+import 'kendara_chart.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.web);
+  runApp(const EchoLankaHorascopApp());
+}
+
+class EchoLankaHorascopApp extends StatefulWidget {
+  const EchoLankaHorascopApp({super.key});
+
+  @override
+  State<EchoLankaHorascopApp> createState() => _EchoLankaHorascopAppState();
+}
+
+class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
+  AppLang _lang = AppLang.si;
+  bool _guestMode = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Echo Lanka Horascop',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF070B19),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFFF5C451),
+          secondary: Color(0xFF38BDF8),
+          surface: Color(0xFF101730),
+        ),
+      ),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          final user = snapshot.data;
+          if (user == null && !_guestMode) {
+            return LoginGateScreen(
+              lang: _lang,
+              onLangChange: (l) => setState(() => _lang = l),
+              onGuestContinue: () => setState(() => _guestMode = true),
+            );
+          }
+          return HoroscopeHomeScreen(
+            lang: _lang,
+            user: user,
+            onLangChange: (l) => setState(() => _lang = l),
+            onSignOut: () async {
+              await FirebaseAuth.instance.signOut();
+              setState(() => _guestMode = false);
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class LoginGateScreen extends StatefulWidget {
+  final AppLang lang;
+  final ValueChanged<AppLang> onLangChange;
+  final VoidCallback onGuestContinue;
+
+  const LoginGateScreen({
+    super.key,
+    required this.lang,
+    required this.onLangChange,
+    required this.onGuestContinue,
+  });
+
+  @override
+  State<LoginGateScreen> createState() => _LoginGateScreenState();
+}
+
+class _LoginGateScreenState extends State<LoginGateScreen> {
+  bool _signingIn = false;
+  String? _error;
+
+  Future<void> _handleGoogleSignIn() async {
+    setState(() {
+      _signingIn = true;
+      _error = null;
+    });
+    try {
+      await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _signingIn = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.lang;
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-0.5, -0.7),
+            radius: 1.4,
+            colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
+                decoration: BoxDecoration(
+                  color: const Color(0xD1101730),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0x47F5C451)),
+                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 40)],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _LangSwitcher(lang: l, onChanged: widget.onLangChange),
+                    const SizedBox(height: 22),
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF5C451), Color(0xFFD97706)],
+                        ),
+                      ),
+                      child: const Center(
+                        child: Text('☸', style: TextStyle(fontSize: 36, color: Color(0xFF090D1E))),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      I18n.t(l, 'loginWelcomeTitle'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFFDE68A),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      I18n.t(l, 'loginWelcomeDesc'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
+                    ),
+                    const SizedBox(height: 24),
+                    if (_error != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0x33FB7185),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0x88FB7185)),
+                        ),
+                        child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3))),
+                      ),
+                    ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _signingIn ? null : _handleGoogleSignIn,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1E293B),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: _signingIn
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.login, color: Color(0xFF4285F4)),
+                        label: Text(
+                          I18n.t(l, 'signInGoogle'),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: widget.onGuestContinue,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF94A3B8),
+                          side: const BorderSide(color: Color(0x26FFFFFF)),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(I18n.t(l, 'continueGuest')),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HoroscopeHomeScreen extends StatefulWidget {
+  final AppLang lang;
+  final User? user;
+  final ValueChanged<AppLang> onLangChange;
+  final VoidCallback onSignOut;
+
+  const HoroscopeHomeScreen({
+    super.key,
+    required this.lang,
+    required this.user,
+    required this.onLangChange,
+    required this.onSignOut,
+  });
+
+  @override
+  State<HoroscopeHomeScreen> createState() => _HoroscopeHomeScreenState();
+}
+
+class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
+  final _nameCtrl = TextEditingController(text: 'කසුන් පෙරේරා');
+  final _dobCtrl = TextEditingController(text: '1995-08-14');
+  final _tobCtrl = TextEditingController(text: '08:30');
+  final _placeCtrl = TextEditingController(text: 'National Hospital of Sri Lanka (Colombo)');
+  final _latCtrl = TextEditingController(text: '6.9186');
+  final _lonCtrl = TextEditingController(text: '79.8690');
+  final _tzCtrl = TextEditingController(text: '5.5');
+
+  HoroscopeResult? _chart;
+  bool _loading = false;
+  List<PlacePreset> _placeSuggestions = [];
+  List<Map<String, dynamic>> _savedCharts = [];
+
+  int _activeTab = 0; // 0 = Kendara, 1 = Porondam
+  final _gNameCtrl = TextEditingController(text: 'කසුන් පෙරේරා');
+  final _gDobCtrl = TextEditingController(text: '1995-08-14');
+  final _gTobCtrl = TextEditingController(text: '08:30');
+  final _gLatCtrl = TextEditingController(text: '6.9186');
+  final _gLonCtrl = TextEditingController(text: '79.8690');
+
+  final _bNameCtrl = TextEditingController(text: 'නිමේෂා සිල්වා');
+  final _bDobCtrl = TextEditingController(text: '1998-03-22');
+  final _bTobCtrl = TextEditingController(text: '10:15');
+  final _bLatCtrl = TextEditingController(text: '7.2870');
+  final _bLonCtrl = TextEditingController(text: '80.6315');
+
+  PorondamResult? _porondam;
+  bool _porondamLoading = false;
+
+  int _selectedStars = 5;
+  final _ratingCommentCtrl = TextEditingController();
+  bool _ratingSubmitted = false;
+
+  int _waShares = 0;
+  int _fbShares = 0;
+  int _ttShares = 0;
+  int _xShares = 0;
+  int _igShares = 0;
+
+  int get _totalShares => _waShares + _fbShares + _ttShares + _xShares + _igShares;
+  bool get _pdfUnlocked => _waShares >= 4 && _fbShares >= 3 && _ttShares >= 3 && _totalShares >= 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadShareCounts();
+    _generate();
+    _loadSavedCharts();
+  }
+
+  void _loadShareCounts() {
+    try {
+      final raw = web.window.localStorage.getItem('echo_lanka_shares');
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        _waShares = (m['wa'] ?? 0) as int;
+        _fbShares = (m['fb'] ?? 0) as int;
+        _ttShares = (m['tt'] ?? 0) as int;
+        _xShares = (m['x'] ?? 0) as int;
+        _igShares = (m['ig'] ?? 0) as int;
+      }
+    } catch (_) {}
+  }
+
+  void _saveShareCounts() {
+    try {
+      web.window.localStorage.setItem(
+        'echo_lanka_shares',
+        jsonEncode({'wa': _waShares, 'fb': _fbShares, 'tt': _ttShares, 'x': _xShares, 'ig': _igShares}),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _generate() async {
+    setState(() => _loading = true);
+    try {
+      final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9186;
+      final lon = double.tryParse(_lonCtrl.text.trim()) ?? 79.8690;
+      double tz = double.tryParse(_tzCtrl.text.trim()) ?? 5.5;
+      String tzNote = 'UTC +$tz';
+
+      if (AstrologyEngine.isSriLankaCoord(lat, lon)) {
+        final hist = AstrologyEngine.getSriLankaHistoricalTz(
+          _dobCtrl.text.trim(),
+          _tobCtrl.text.trim(),
+        );
+        tz = hist.tz;
+        tzNote = hist.note;
+        _tzCtrl.text = tz.toString();
+      }
+
+      final res = await AstrologyEngine.calculate(
+        name: _nameCtrl.text.trim().isEmpty ? 'Guest' : _nameCtrl.text.trim(),
+        dob: _dobCtrl.text.trim(),
+        tob: _tobCtrl.text.trim(),
+        placeName: _placeCtrl.text.trim(),
+        lat: lat,
+        lon: lon,
+        tz: tz,
+        tzNote: tzNote,
+      );
+      if (mounted) setState(() => _chart = res);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _searchPlaces(String query) async {
+    final q = query.trim().toLowerCase();
+    final local = sriLankaPlaces
+        .where((p) =>
+            q.isEmpty ||
+            p.name.toLowerCase().contains(q) ||
+            p.nameSi.toLowerCase().contains(q) ||
+            p.nameTa.toLowerCase().contains(q))
+        .take(6)
+        .toList();
+
+    setState(() => _placeSuggestions = local);
+
+    if (q.length >= 3) {
+      try {
+        final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+          'q': query,
+          'format': 'json',
+          'limit': '4',
+        });
+        final resp = await http.get(uri, headers: {'User-Agent': 'EchoLankaHorascop/1.0'}).timeout(const Duration(seconds: 4));
+        if (resp.statusCode == 200) {
+          final items = jsonDecode(resp.body) as List<dynamic>;
+          final remote = items.map((item) {
+            final lat = double.parse(item['lat'] as String);
+            final lon = double.parse(item['lon'] as String);
+            final isSlOrIn = (lat >= 5.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.5);
+            final tz = isSlOrIn ? 5.5 : (lon / 15.0 * 2).round() / 2.0;
+            final disp = item['display_name'] as String;
+            return PlacePreset(name: disp, nameSi: disp, nameTa: disp, lat: lat, lon: lon, tz: tz);
+          }).toList();
+          if (mounted) {
+            setState(() => _placeSuggestions = [...local, ...remote].take(8).toList());
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _loadSavedCharts() async {
+    if (widget.user == null) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('horoscopes')
+          .where('uid', isEqualTo: widget.user!.uid)
+          .get();
+      final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+      list.sort((a, b) => ((b['createdAt'] ?? 0) as int).compareTo((a['createdAt'] ?? 0) as int));
+      if (mounted) setState(() => _savedCharts = list);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCurrentChart() async {
+    if (_chart == null) return;
+    final rec = {
+      'name': _chart!.name,
+      'dob': _chart!.dob,
+      'tob': _chart!.tob,
+      'placeName': _chart!.placeName,
+      'lat': _chart!.lat,
+      'lon': _chart!.lon,
+      'tz': _chart!.tz,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    };
+    if (widget.user != null) {
+      await FirebaseFirestore.instance.collection('horoscopes').add({
+        'uid': widget.user!.uid,
+        ...rec,
+      });
+      await _loadSavedCharts();
+    } else {
+      setState(() {
+        _savedCharts.insert(0, {'id': 'guest_${DateTime.now().millisecondsSinceEpoch}', ...rec});
+      });
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(I18n.t(widget.lang, 'savedSuccess'))),
+      );
+    }
+  }
+
+  Future<void> _checkPorondam() async {
+    setState(() => _porondamLoading = true);
+    try {
+      final gLat = double.tryParse(_gLatCtrl.text.trim()) ?? 6.9186;
+      final gLon = double.tryParse(_gLonCtrl.text.trim()) ?? 79.8690;
+      final gHist = AstrologyEngine.isSriLankaCoord(gLat, gLon)
+          ? AstrologyEngine.getSriLankaHistoricalTz(_gDobCtrl.text.trim(), _gTobCtrl.text.trim())
+          : (tz: 5.5, note: 'UTC +5.5');
+
+      final bLat = double.tryParse(_bLatCtrl.text.trim()) ?? 7.2870;
+      final bLon = double.tryParse(_bLonCtrl.text.trim()) ?? 80.6315;
+      final bHist = AstrologyEngine.isSriLankaCoord(bLat, bLon)
+          ? AstrologyEngine.getSriLankaHistoricalTz(_bDobCtrl.text.trim(), _bTobCtrl.text.trim())
+          : (tz: 5.5, note: 'UTC +5.5');
+
+      final groom = await AstrologyEngine.calculate(
+        name: _gNameCtrl.text.trim(),
+        dob: _gDobCtrl.text.trim(),
+        tob: _gTobCtrl.text.trim(),
+        placeName: 'Sri Lanka',
+        lat: gLat,
+        lon: gLon,
+        tz: gHist.tz,
+        tzNote: gHist.note,
+      );
+      final bride = await AstrologyEngine.calculate(
+        name: _bNameCtrl.text.trim(),
+        dob: _bDobCtrl.text.trim(),
+        tob: _bTobCtrl.text.trim(),
+        placeName: 'Sri Lanka',
+        lat: bLat,
+        lon: bLon,
+        tz: bHist.tz,
+        tzNote: bHist.note,
+      );
+      final res = AstrologyEngine.calculatePorondam(groom, bride);
+      if (mounted) setState(() => _porondam = res);
+    } finally {
+      if (mounted) setState(() => _porondamLoading = false);
+    }
+  }
+
+  Future<void> _submitRating() async {
+    try {
+      await FirebaseFirestore.instance.collection('ratings').add({
+        'stars': _selectedStars,
+        'comment': _ratingCommentCtrl.text.trim(),
+        'uid': widget.user?.uid ?? 'guest',
+        'userName': widget.user?.displayName ?? 'Guest',
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+      });
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _ratingSubmitted = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(I18n.t(widget.lang, 'rateThankYou'))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.lang;
+    final isWide = MediaQuery.of(context).size.width >= 980;
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-0.6, -0.8),
+            radius: 1.5,
+            colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: Column(
+                children: [
+                  _buildTopBar(l),
+                  const SizedBox(height: 14),
+                  _buildModeTabs(l),
+                  const SizedBox(height: 18),
+                  if (_activeTab == 1)
+                    _buildPorondamView(l)
+                  else if (isWide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 370, child: _buildSidebar(l)),
+                        const SizedBox(width: 22),
+                        Expanded(child: _buildResultsArea(l)),
+                      ],
+                    )
+                  else
+                    Column(
+                      children: [
+                        _buildSidebar(l),
+                        const SizedBox(height: 20),
+                        _buildResultsArea(l),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
+                  _buildRatingCard(l),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBar(AppLang l) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: const Color(0xD1101730),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x47F5C451)),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 14,
+        runSpacing: 12,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(colors: [Color(0xFFF5C451), Color(0xFFD97706)]),
+                ),
+                child: const Center(child: Text('☸', style: TextStyle(fontSize: 22, color: Color(0xFF090D1E)))),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    I18n.t(l, 'appTitle'),
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                  ),
+                  Text(
+                    I18n.t(l, 'appSubtitle'),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _LangSwitcher(lang: l, onChanged: widget.onLangChange),
+              if (widget.user != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1F38BDF8),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0x4D38BDF8)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.user!.displayName ?? widget.user!.email ?? 'User',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: widget.onSignOut,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(I18n.t(l, 'signOut'), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: widget.onSignOut,
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87),
+                  icon: const Icon(Icons.login, size: 16),
+                  label: Text(I18n.t(l, 'signInGoogle'), style: const TextStyle(fontSize: 12.5)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xD1101730),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x47F5C451)),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildSidebar(AppLang l) {
+    return Column(
+      children: [
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('🪐 ${I18n.t(l, 'birthDetailsTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 14),
+              _field(I18n.t(l, 'fullName'), _nameCtrl),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _field(I18n.t(l, 'dob'), _dobCtrl)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _field(I18n.t(l, 'tob'), _tobCtrl)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(I18n.t(l, 'placeOfBirth'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+              const SizedBox(height: 5),
+              TextField(
+                controller: _placeCtrl,
+                onChanged: _searchPlaces,
+                onTap: () => _searchPlaces(_placeCtrl.text),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: const Color(0xBF070B19),
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              if (_placeSuggestions.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  constraints: const BoxConstraints(maxHeight: 190),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131C3D),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x47F5C451)),
+                  ),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _placeSuggestions.length,
+                    itemBuilder: (_, idx) {
+                      final p = _placeSuggestions[idx];
+                      return ListTile(
+                        dense: true,
+                        title: Text(p.label(l), style: const TextStyle(fontSize: 12.5)),
+                        subtitle: Text('${p.lat.toStringAsFixed(3)}, ${p.lon.toStringAsFixed(3)}',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                        onTap: () {
+                          _placeCtrl.text = p.label(l);
+                          _latCtrl.text = p.lat.toStringAsFixed(4);
+                          _lonCtrl.text = p.lon.toStringAsFixed(4);
+                          _tzCtrl.text = p.tz.toString();
+                          setState(() => _placeSuggestions = []);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _field(I18n.t(l, 'latitude'), _latCtrl)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _field(I18n.t(l, 'longitude'), _lonCtrl)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _field(I18n.t(l, 'timezone'), _tzCtrl)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _generate,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF5C451),
+                    foregroundColor: const Color(0xFF090D1E),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(
+                    _loading ? I18n.t(l, 'calculating') : '✨ ${I18n.t(l, 'generateBtn')}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('📜 ${I18n.t(l, 'savedChartsTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 10),
+              if (_savedCharts.isEmpty)
+                Text(I18n.t(l, 'noSavedCharts'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)))
+              else
+                ..._savedCharts.map((item) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      subtitle: Text('${item['dob']} · ${item['tob']}', style: const TextStyle(fontSize: 11.5)),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.visibility, size: 18, color: Color(0xFFF5C451)),
+                        onPressed: () {
+                          _nameCtrl.text = '${item['name']}';
+                          _dobCtrl.text = '${item['dob']}';
+                          _tobCtrl.text = '${item['tob']}';
+                          _placeCtrl.text = '${item['placeName'] ?? ''}';
+                          _latCtrl.text = '${item['lat']}';
+                          _lonCtrl.text = '${item['lon']}';
+                          _tzCtrl.text = '${item['tz']}';
+                          _generate();
+                        },
+                      ),
+                    )),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _field(String label, TextEditingController ctrl) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        const SizedBox(height: 5),
+        TextField(
+          controller: ctrl,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xBF070B19),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResultsArea(AppLang l) {
+    final c = _chart;
+    if (c == null) {
+      return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+    }
+
+    final lagnaRashi = I18n.rashis[c.lagna.rashiIdx];
+    final moonRashi = I18n.rashis[c.planets['Moon']!.rashiIdx];
+    final sunRashi = I18n.rashis[c.planets['Sun']!.rashiIdx];
+    final moonNak = I18n.nakshatras[c.planets['Moon']!.nakIdx];
+    final vara = I18n.varas[c.varaIdx];
+
+    return Column(
+      children: [
+        _card(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.usedJpl ? const Color(0x2834D399) : const Color(0x28F5C451),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.usedJpl ? const Color(0xFF34D399) : const Color(0xFFF5C451)),
+                ),
+                child: Text(
+                  c.usedJpl
+                      ? '🛰 ${I18n.t(l, 'dataSourceJpl')} (${c.jplLiveCount})'
+                      : '📐 ${I18n.t(l, 'dataSourceFallback')}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _saveCurrentChart,
+                    icon: const Icon(Icons.save, size: 16),
+                    label: Text(I18n.t(l, 'saveChartBtn')),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _handlePdfDownload,
+                    icon: Icon(_pdfUnlocked ? Icons.picture_as_pdf : Icons.lock_outline, size: 16),
+                    label: Text('PDF (${_totalShares >= 10 && _pdfUnlocked ? "Unlocked" : "$_totalShares/10"})'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        _card(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final twoCols = constraints.maxWidth >= 620;
+              if (twoCols) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('☸ ${I18n.t(l, 'lagnaChartTitle')}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                          const SizedBox(height: 10),
+                          KendaraChartWidget(chart: c, lang: l, isNavamsa: false),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('🔮 ${I18n.t(l, 'navamsaChartTitle')}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                          const SizedBox(height: 10),
+                          KendaraChartWidget(chart: c, lang: l, isNavamsa: true),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('☸ ${I18n.t(l, 'lagnaChartTitle')}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                  const SizedBox(height: 10),
+                  KendaraChartWidget(chart: c, lang: l, isNavamsa: false),
+                  const SizedBox(height: 18),
+                  Text('🔮 ${I18n.t(l, 'navamsaChartTitle')}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                  const SizedBox(height: 10),
+                  KendaraChartWidget(chart: c, lang: l, isNavamsa: true),
+                ],
+              );
+            },
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('🌙 ${I18n.t(l, 'panchangaTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _infoTile(I18n.t(l, 'ascendant'), '${lagnaRashi[l.name]} (${c.lagna.degFormatted})'),
+                  _infoTile(I18n.t(l, 'moonSign'), '${moonRashi[l.name]}'),
+                  _infoTile(I18n.t(l, 'sunSign'), '${sunRashi[l.name]}'),
+                  _infoTile(I18n.t(l, 'nakshatraPada'), '${moonNak[l.name]} - ${c.planets['Moon']!.pada}'),
+                  _infoTile(I18n.t(l, 'vara'), '${vara[l.name]}'),
+                  _infoTile(I18n.t(l, 'tithi'), c.tithi),
+                  _infoTile(I18n.t(l, 'gana'), I18n.gana(l, moonNak['gana']!)),
+                  _infoTile(I18n.t(l, 'nadi'), I18n.nadi(l, moonNak['nadi']!)),
+                  _infoTile(I18n.t(l, 'yoni'), moonNak['yoni']!),
+                  _infoTile(I18n.t(l, 'ayanamsaVal'), c.ayanamsa),
+                  _infoTile(I18n.t(l, 'timezone'), c.tzNote.isNotEmpty ? c.tzNote : 'UTC +${c.tz}'),
+                  _infoTile(I18n.t(l, 'utcTime'), c.utcTime),
+                  _infoTile(I18n.t(l, 'currentDasha'), I18n.planetName(l, c.currentMaha.planet)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('🔭 ${I18n.t(l, 'planetsTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columns: [
+                    DataColumn(label: Text(I18n.t(l, 'colPlanet'))),
+                    DataColumn(label: Text(I18n.t(l, 'colRashi'))),
+                    DataColumn(label: Text(I18n.t(l, 'colDegree'))),
+                    DataColumn(label: Text(I18n.t(l, 'colTropical'))),
+                    DataColumn(label: Text(I18n.t(l, 'colNakshatra'))),
+                    DataColumn(label: Text(I18n.t(l, 'colHouse'))),
+                    DataColumn(label: Text(I18n.t(l, 'colStatus'))),
+                  ],
+                  rows: [c.lagna, ...c.planets.values].map((p) {
+                    return DataRow(cells: [
+                      DataCell(Text(I18n.planetName(l, p.name), style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(Text(I18n.rashis[p.rashiIdx][l.name]!)),
+                      DataCell(Text(p.degFormatted)),
+                      DataCell(Text(p.tropFormatted)),
+                      DataCell(Text('${I18n.nakshatras[p.nakIdx][l.name]} (${p.pada})')),
+                      DataCell(Text('${p.house}')),
+                      DataCell(Text(p.isLagna
+                          ? '—'
+                          : '${I18n.t(l, p.dignity)} · ${p.retrograde ? I18n.t(l, 'retrograde') : I18n.t(l, 'direct')}')),
+                    ]);
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('⚡ ${I18n.t(l, 'yogasTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0x0FFFFFFF),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.kujaDosha ? const Color(0x73FB7185) : const Color(0x6634D399)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${c.kujaDosha ? '⚠' : '✔'} ${I18n.t(l, 'kujaDosha')} (${I18n.t(l, 'housePrefix')} ${c.marsHouse})',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: c.kujaDosha ? const Color(0xFFFDA4AF) : const Color(0xFF6EE7B7),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(I18n.t(l, c.kujaDosha ? 'kujaDoshaYes' : 'kujaDoshaNo')),
+                  ],
+                ),
+              ),
+              ...c.yogas.map((y) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0FFFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('✨ ${y[l]}'),
+                  )),
+            ],
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('⏳ ${I18n.t(l, 'dashaTitle')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 10),
+              ...c.dashas.map((d) {
+                final isCur = d.planet == c.currentMaha.planet && d.start == c.currentMaha.start;
+                return ExpansionTile(
+                  initiallyExpanded: isCur,
+                  title: Text(
+                    '${isCur ? "▶ " : ""}${I18n.planetName(l, d.planet)} (${d.fullYears}y)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isCur ? const Color(0xFFFDE68A) : Colors.white,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${d.start.toIso8601String().substring(0, 10)} — ${d.end.toIso8601String().substring(0, 10)}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: d.antardashas.map((a) {
+                          final isAntar = isCur && a.planet == c.currentAntar.planet && a.start == c.currentAntar.start;
+                          return Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isAntar ? const Color(0x2238BDF8) : const Color(0x33000000),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: isAntar ? const Color(0xFF38BDF8) : const Color(0x14FFFFFF)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(I18n.planetName(l, a.planet), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                Text(
+                                  '${a.start.toIso8601String().substring(0, 10)} → ${a.end.toIso8601String().substring(0, 10)}',
+                                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    )
+                  ],
+                );
+              }),
+            ],
+          ),
+        ),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('📖 ${I18n.t(l, 'predictionsTitle')} (10 Pages)',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 14),
+              ...c.tenPageReport.map((page) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0x33F5C451)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF5C451),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${page.pageNumber}/10',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF090D1E),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                page.title[l] ?? '',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14.5,
+                                  color: Color(0xFFFDE68A),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(color: Color(0x1FFFFFFF), height: 18),
+                        Text(
+                          page.body[l] ?? '',
+                          style: const TextStyle(fontSize: 13.5, height: 1.6),
+                        ),
+                      ],
+                    ),
+                  )),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _handlePdfDownload() {
+    if (_pdfUnlocked) {
+      web.window.print();
+      return;
+    }
+    final l = widget.lang;
+    final appUrl = web.window.location.href;
+    final shareText = Uri.encodeComponent(
+      'Echo Lanka Horascop - NASA JPL Vedic Astrology & Marriage Porondam! Check yours: $appUrl',
+    );
+    final encodedUrl = Uri.encodeComponent(appUrl);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          void triggerShare(String platform, String url) {
+            web.window.open(url, '_blank');
+            setState(() {
+              if (platform == 'wa') _waShares++;
+              if (platform == 'fb') _fbShares++;
+              if (platform == 'tt') _ttShares++;
+              if (platform == 'x') _xShares++;
+              if (platform == 'ig') _igShares++;
+            });
+            _saveShareCounts();
+            setDialogState(() {});
+          }
+
+          Widget shareTile(String label, int count, int target, Color color, VoidCallback onTap) {
+            final done = count >= target;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ElevatedButton(
+                onPressed: onTap,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: done ? const Color(0x3334D399) : color.withValues(alpha: 0.2),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: done ? const Color(0xFF34D399) : color),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      target > 0 ? '${count.clamp(0, target)}/$target ${done ? "✔" : ""}' : '$count',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: done ? const Color(0xFF6EE7B7) : const Color(0xFFFDE68A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF101730),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0x47F5C451)),
+            ),
+            title: Text(
+              '🔒 ${I18n.t(l, 'shareUnlockTitle')}',
+              style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16.5, fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(I18n.t(l, 'shareUnlockDesc'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8))),
+                  const SizedBox(height: 14),
+                  shareTile(
+                    I18n.t(l, 'shareWhatsApp'),
+                    _waShares,
+                    4,
+                    const Color(0xFF25D366),
+                    () => triggerShare('wa', 'https://wa.me/?text=$shareText'),
+                  ),
+                  shareTile(
+                    I18n.t(l, 'shareFacebook'),
+                    _fbShares,
+                    3,
+                    const Color(0xFF1877F2),
+                    () => triggerShare('fb', 'https://www.facebook.com/sharer/sharer.php?u=$encodedUrl'),
+                  ),
+                  shareTile(
+                    I18n.t(l, 'shareTikTok'),
+                    _ttShares,
+                    3,
+                    const Color(0xFFEE1D52),
+                    () => triggerShare('tt', 'https://www.tiktok.com/'),
+                  ),
+                  shareTile(
+                    I18n.t(l, 'shareX'),
+                    _xShares,
+                    0,
+                    const Color(0xFF38BDF8),
+                    () => triggerShare('x', 'https://twitter.com/intent/tweet?text=$shareText'),
+                  ),
+                  shareTile(
+                    I18n.t(l, 'shareInstagram'),
+                    _igShares,
+                    0,
+                    const Color(0xFFE1306C),
+                    () => triggerShare('ig', 'https://www.instagram.com/'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(I18n.t(l, 'closeBtn')),
+              ),
+              ElevatedButton.icon(
+                onPressed: _pdfUnlocked
+                    ? () {
+                        Navigator.of(ctx).pop();
+                        web.window.print();
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF5C451),
+                  foregroundColor: const Color(0xFF090D1E),
+                ),
+                icon: const Icon(Icons.picture_as_pdf, size: 16),
+                label: Text(I18n.t(l, 'downloadPdfNow')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildModeTabs(AppLang l) {
+    Widget tabBtn(int idx, IconData icon, String label) {
+      final active = _activeTab == idx;
+      return ElevatedButton.icon(
+        onPressed: () {
+          setState(() => _activeTab = idx);
+          if (idx == 1 && _porondam == null) _checkPorondam();
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: active ? const Color(0xFFF5C451) : const Color(0xD1101730),
+          foregroundColor: active ? const Color(0xFF090D1E) : const Color(0xFFFDE68A),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0x47F5C451)),
+          ),
+        ),
+        icon: Icon(icon, size: 18),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+      );
+    }
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      children: [
+        tabBtn(0, Icons.auto_awesome, I18n.t(l, 'tabKendara')),
+        tabBtn(1, Icons.favorite, I18n.t(l, 'tabPorondam')),
+      ],
+    );
+  }
+
+  Widget _buildPorondamView(AppLang l) {
+    final p = _porondam;
+    return Column(
+      children: [
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('💍 ${I18n.t(l, 'porondamTitle')}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 16),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final twoCols = constraints.maxWidth >= 700;
+                  final groomBox = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('🤵 ${I18n.t(l, 'groomDetails')}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+                      const SizedBox(height: 10),
+                      _field(I18n.t(l, 'fullName'), _gNameCtrl),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _field(I18n.t(l, 'dob'), _gDobCtrl)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(I18n.t(l, 'tob'), _gTobCtrl)),
+                      ]),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _field(I18n.t(l, 'latitude'), _gLatCtrl)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(I18n.t(l, 'longitude'), _gLonCtrl)),
+                      ]),
+                    ],
+                  );
+                  final brideBox = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('👰 ${I18n.t(l, 'brideDetails')}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFB7185))),
+                      const SizedBox(height: 10),
+                      _field(I18n.t(l, 'fullName'), _bNameCtrl),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _field(I18n.t(l, 'dob'), _bDobCtrl)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(I18n.t(l, 'tob'), _bTobCtrl)),
+                      ]),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _field(I18n.t(l, 'latitude'), _bLatCtrl)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(I18n.t(l, 'longitude'), _bLonCtrl)),
+                      ]),
+                    ],
+                  );
+                  if (twoCols) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: groomBox),
+                        const SizedBox(width: 24),
+                        Expanded(child: brideBox),
+                      ],
+                    );
+                  }
+                  return Column(children: [groomBox, const SizedBox(height: 20), brideBox]);
+                },
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _porondamLoading ? null : _checkPorondam,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF5C451),
+                    foregroundColor: const Color(0xFF090D1E),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.favorite),
+                  label: Text(
+                    _porondamLoading ? I18n.t(l, 'calculating') : I18n.t(l, 'checkPorondamBtn'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (p != null) ...[
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(I18n.t(l, 'porondamScore'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5C451),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${p.totalScore.toStringAsFixed(1)} / ${p.maxScore.toInt()}',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF090D1E), fontSize: 15),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(p.verdict[l] ?? '', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF6EE7B7))),
+                const SizedBox(height: 14),
+                ...p.items.map((item) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0x0AFFFFFF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: item.passed ? const Color(0x4434D399) : const Color(0x44FB7185)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.title[l] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                                const SizedBox(height: 3),
+                                Text(item.detail[l] ?? '', style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8))),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${item.score}/${item.maxScore.toInt()}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: item.passed ? const Color(0xFF6EE7B7) : const Color(0xFFFDA4AF),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+            ),
+          ),
+          _card(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 620;
+                final gChart = Column(
+                  children: [
+                    Text('🤵 ${p.groom.name} (${p.groom.tzNote})', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+                    const SizedBox(height: 8),
+                    KendaraChartWidget(chart: p.groom, lang: l),
+                  ],
+                );
+                final bChart = Column(
+                  children: [
+                    Text('👰 ${p.bride.name} (${p.bride.tzNote})', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFB7185))),
+                    const SizedBox(height: 8),
+                    KendaraChartWidget(chart: p.bride, lang: l),
+                  ],
+                );
+                if (twoCols) {
+                  return Row(children: [Expanded(child: gChart), const SizedBox(width: 18), Expanded(child: bChart)]);
+                }
+                return Column(children: [gChart, const SizedBox(height: 18), bChart]);
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRatingCard(AppLang l) {
+    return _card(
+      child: Column(
+        children: [
+          Text('⭐ ${I18n.t(l, 'rateAppTitle')}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (idx) {
+              final starNum = idx + 1;
+              return IconButton(
+                iconSize: 34,
+                onPressed: () => setState(() => _selectedStars = starNum),
+                icon: Icon(
+                  starNum <= _selectedStars ? Icons.star : Icons.star_border,
+                  color: const Color(0xFFF5C451),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: TextField(
+              controller: _ratingCommentCtrl,
+              decoration: InputDecoration(
+                hintText: I18n.t(l, 'ratingCommentHint'),
+                filled: true,
+                fillColor: const Color(0xBF070B19),
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: _submitRating,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF5C451),
+              foregroundColor: const Color(0xFF090D1E),
+            ),
+            icon: const Icon(Icons.thumb_up, size: 16),
+            label: Text(I18n.t(l, 'submitRating'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          if (_ratingSubmitted) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${I18n.t(l, 'rateThankYou')} ($_selectedStars/5 ★)',
+              style: const TextStyle(color: Color(0xFF6EE7B7), fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _infoTile(String label, String val) {
+    return Container(
+      width: 195,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0x0AFFFFFF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x14FFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          const SizedBox(height: 2),
+          Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _LangSwitcher extends StatelessWidget {
+  final AppLang lang;
+  final ValueChanged<AppLang> onChanged;
+
+  const _LangSwitcher({required this.lang, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0x0FFFFFFF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _btn(AppLang.si, 'සිංහල'),
+          _btn(AppLang.en, 'English'),
+          _btn(AppLang.ta, 'தமிழ்'),
+        ],
+      ),
+    );
+  }
+
+  Widget _btn(AppLang target, String label) {
+    final active = lang == target;
+    return GestureDetector(
+      onTap: () => onChanged(target),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFF5C451) : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: active ? const Color(0xFF0B1022) : const Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+}
