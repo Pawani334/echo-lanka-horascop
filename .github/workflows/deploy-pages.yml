@@ -31,11 +31,12 @@ jobs:
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
       - name: Build Android APK
         continue-on-error: true
-        run: flutter build apk --release
+        run: |
+          mkdir -p build/web/downloads
+          flutter build apk --release > build/web/downloads/apk-build.log 2>&1 || true
       - name: Bundle Android APK into Web downloads
         run: |
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            mkdir -p build/web/downloads
             cp build/app/outputs/flutter-apk/app-release.apk build/web/downloads/echo-lanka-horascop.apk
           fi
       - uses: actions/upload-pages-artifact@v3
