@@ -387,16 +387,35 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Future<void> _loadSavedCharts() async {
-    if (widget.user == null) return;
+    // Load local saved charts first
+    final localList = <Map<String, dynamic>>[];
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('horoscopes')
-          .where('uid', isEqualTo: widget.user!.uid)
-          .get();
-      final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
-      list.sort((a, b) => ((b['createdAt'] ?? 0) as int).compareTo((a['createdAt'] ?? 0) as int));
-      if (mounted) setState(() => _savedCharts = list);
+      final raw = web.window.localStorage.getItem('echo_lanka_saved_charts');
+      if (raw != null) {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        for (final item in decoded) {
+          localList.add(Map<String, dynamic>.from(item as Map));
+        }
+      }
     } catch (_) {}
+
+    if (widget.user != null) {
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('horoscopes')
+            .where('uid', isEqualTo: widget.user!.uid)
+            .get()
+            .timeout(const Duration(seconds: 6));
+        final cloudList = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+        cloudList.sort((a, b) => ((b['createdAt'] ?? 0) as int).compareTo((a['createdAt'] ?? 0) as int));
+        if (mounted) {
+          setState(() => _savedCharts = cloudList.isNotEmpty ? cloudList : localList);
+        }
+        return;
+      } catch (_) {}
+    }
+
+    if (mounted) setState(() => _savedCharts = localList);
   }
 
   Future<void> _saveCurrentChart() async {
@@ -411,20 +430,42 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       'tz': _chart!.tz,
       'createdAt': DateTime.now().millisecondsSinceEpoch,
     };
+
+    // Always save locally in localStorage so it works offline & regardless of Firestore rules
+    final localRec = {'id': 'local_${DateTime.now().millisecondsSinceEpoch}', ...rec};
+    setState(() {
+      _savedCharts.insert(0, localRec);
+    });
+    try {
+      web.window.localStorage.setItem(
+        'echo_lanka_saved_charts',
+        jsonEncode(_savedCharts.take(30).toList()),
+      );
+    } catch (_) {}
+
+    bool savedCloud = false;
     if (widget.user != null) {
-      await FirebaseFirestore.instance.collection('horoscopes').add({
-        'uid': widget.user!.uid,
-        ...rec,
-      });
-      await _loadSavedCharts();
-    } else {
-      setState(() {
-        _savedCharts.insert(0, {'id': 'guest_${DateTime.now().millisecondsSinceEpoch}', ...rec});
-      });
+      try {
+        await FirebaseFirestore.instance
+            .collection('horoscopes')
+            .add({'uid': widget.user!.uid, ...rec})
+            .timeout(const Duration(seconds: 6));
+        savedCloud = true;
+        await _loadSavedCharts();
+      } catch (_) {
+        // Fallback already saved locally
+      }
     }
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18n.t(widget.lang, 'savedSuccess'))),
+        SnackBar(
+          content: Text(
+            savedCloud
+                ? '${I18n.t(widget.lang, 'savedSuccess')} (Cloud)'
+                : I18n.t(widget.lang, 'savedSuccess'),
+          ),
+        ),
       );
     }
   }
