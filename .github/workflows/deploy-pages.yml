@@ -19,12 +19,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
       - run: flutter pub get
+      - name: Build Android APK
+        run: flutter build apk --release
       - name: Build Flutter Web for GitHub Pages
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - name: Bundle Android APK into Web downloads
+        run: |
+          mkdir -p build/web/downloads
+          cp build/app/outputs/flutter-apk/app-release.apk build/web/downloads/echo-lanka-horascop.apk
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

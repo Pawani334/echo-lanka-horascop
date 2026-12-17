@@ -4,16 +4,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:web/web.dart' as web;
 
 import 'astrology_engine.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
 import 'kendara_chart.dart';
+import 'platform_helper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.web);
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const EchoLankaHorascopApp());
 }
 
@@ -113,10 +113,12 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
             colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
@@ -220,6 +222,33 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
             ),
           ),
         ),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: SafeArea(
+                child: ElevatedButton.icon(
+                  onPressed: () => PlatformHelper.openUrl('downloads/echo-lanka-horascop.apk'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF137333),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    elevation: 6,
+                  ),
+                  icon: const Icon(Icons.android, size: 18),
+                  label: Text(
+                    l == AppLang.si
+                        ? 'Android App බාගන්න'
+                        : l == AppLang.ta
+                            ? 'Android App பதிவிறக்க'
+                            : 'Download Android App',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -299,7 +328,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   void _restoreLastInput() {
     try {
-      final raw = web.window.localStorage.getItem(_lastInputKey);
+      final raw = PlatformHelper.getLocalStorage(_lastInputKey);
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         _nameCtrl.text = '${m['name'] ?? ''}';
@@ -318,7 +347,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   void _loadShareCounts() {
     try {
-      final raw = web.window.localStorage.getItem('echo_lanka_shares');
+      final raw = PlatformHelper.getLocalStorage('echo_lanka_shares');
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         _waShares = (m['wa'] ?? 0) as int;
@@ -332,7 +361,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   void _saveShareCounts() {
     try {
-      web.window.localStorage.setItem(
+      PlatformHelper.setLocalStorage(
         'echo_lanka_shares',
         jsonEncode({'wa': _waShares, 'fb': _fbShares, 'tt': _ttShares, 'x': _xShares, 'ig': _igShares}),
       );
@@ -363,7 +392,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       }
 
       try {
-        web.window.localStorage.setItem(
+        PlatformHelper.setLocalStorage(
           _lastInputKey,
           jsonEncode({
             'name': _nameCtrl.text.trim(),
@@ -436,7 +465,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     // Load per-user local saved charts first
     final localList = <Map<String, dynamic>>[];
     try {
-      final raw = web.window.localStorage.getItem(_storageKey);
+      final raw = PlatformHelper.getLocalStorage(_storageKey);
       if (raw != null) {
         final decoded = jsonDecode(raw) as List<dynamic>;
         for (final item in decoded) {
@@ -483,7 +512,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       _savedCharts.insert(0, localRec);
     });
     try {
-      web.window.localStorage.setItem(
+      PlatformHelper.setLocalStorage(
         _storageKey,
         jsonEncode(_savedCharts.take(30).toList()),
       );
@@ -568,10 +597,10 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     };
 
     try {
-      final raw = web.window.localStorage.getItem('echo_lanka_local_ratings');
+      final raw = PlatformHelper.getLocalStorage('echo_lanka_local_ratings');
       final list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
       list.add(rec);
-      web.window.localStorage.setItem('echo_lanka_local_ratings', jsonEncode(list));
+      PlatformHelper.setLocalStorage('echo_lanka_local_ratings', jsonEncode(list));
     } catch (_) {}
 
     try {
@@ -1260,11 +1289,11 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   void _handlePdfDownload() {
     if (_pdfUnlocked) {
-      web.window.print();
+      PlatformHelper.printPage();
       return;
     }
     final l = widget.lang;
-    final appUrl = web.window.location.href;
+    final appUrl = PlatformHelper.getCurrentUrl();
     final shareText = Uri.encodeComponent(
       'Echo Lanka Horascop - NASA JPL Vedic Astrology & Marriage Porondam! Check yours: $appUrl',
     );
@@ -1275,7 +1304,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           void triggerShare(String platform, String url) {
-            web.window.open(url, '_blank');
+            PlatformHelper.openUrl(url);
             setState(() {
               if (platform == 'wa') _waShares++;
               if (platform == 'fb') _fbShares++;
@@ -1380,7 +1409,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 onPressed: _pdfUnlocked
                     ? () {
                         Navigator.of(ctx).pop();
-                        web.window.print();
+                        PlatformHelper.printPage();
                       }
                     : null,
                 style: ElevatedButton.styleFrom(
@@ -1719,7 +1748,7 @@ class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
 
     if (!loadedCloud) {
       try {
-        final raw = web.window.localStorage.getItem('echo_lanka_local_ratings');
+        final raw = PlatformHelper.getLocalStorage('echo_lanka_local_ratings');
         if (raw != null) {
           final list = jsonDecode(raw) as List<dynamic>;
           for (final item in list) {
