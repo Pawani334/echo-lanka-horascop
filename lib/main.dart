@@ -210,6 +210,10 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                         child: Text(I18n.t(l, 'continueGuest')),
                       ),
                     ),
+                    const SizedBox(height: 22),
+                    const Divider(color: Color(0x1FFFFFFF)),
+                    const SizedBox(height: 14),
+                    const _RatingSummaryWidget(),
                   ],
                 ),
               ),
@@ -555,15 +559,28 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Future<void> _submitRating() async {
+    final rec = {
+      'stars': _selectedStars,
+      'comment': _ratingCommentCtrl.text.trim(),
+      'uid': widget.user?.uid ?? 'guest',
+      'userName': widget.user?.displayName ?? 'Guest',
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    };
+
     try {
-      await FirebaseFirestore.instance.collection('ratings').add({
-        'stars': _selectedStars,
-        'comment': _ratingCommentCtrl.text.trim(),
-        'uid': widget.user?.uid ?? 'guest',
-        'userName': widget.user?.displayName ?? 'Guest',
-        'createdAt': DateTime.now().millisecondsSinceEpoch,
-      });
+      final raw = web.window.localStorage.getItem('echo_lanka_local_ratings');
+      final list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
+      list.add(rec);
+      web.window.localStorage.setItem('echo_lanka_local_ratings', jsonEncode(list));
     } catch (_) {}
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('ratings')
+          .add(rec)
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {}
+
     if (mounted) {
       setState(() => _ratingSubmitted = true);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1663,6 +1680,159 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
           const SizedBox(height: 2),
           Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _RatingSummaryWidget extends StatefulWidget {
+  const _RatingSummaryWidget();
+
+  @override
+  State<_RatingSummaryWidget> createState() => _RatingSummaryWidgetState();
+}
+
+class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
+  Map<int, int> _counts = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRatings();
+  }
+
+  Future<void> _loadRatings() async {
+    final counts = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0};
+    bool loadedCloud = false;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('ratings')
+          .get()
+          .timeout(const Duration(seconds: 5));
+      for (final doc in snap.docs) {
+        final s = (doc.data()['stars'] as num?)?.toInt() ?? 5;
+        if (counts.containsKey(s)) counts[s] = counts[s]! + 1;
+      }
+      loadedCloud = snap.docs.isNotEmpty;
+    } catch (_) {}
+
+    if (!loadedCloud) {
+      try {
+        final raw = web.window.localStorage.getItem('echo_lanka_local_ratings');
+        if (raw != null) {
+          final list = jsonDecode(raw) as List<dynamic>;
+          for (final item in list) {
+            final s = ((item as Map)['stars'] as num?)?.toInt() ?? 5;
+            if (counts.containsKey(s)) counts[s] = counts[s]! + 1;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (mounted) setState(() => _counts = counts);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _counts.values.fold<int>(0, (a, b) => a + b);
+    final weighted = _counts.entries.fold<int>(0, (sum, e) => sum + e.key * e.value);
+    final avg = total > 0 ? (weighted / total) : 0.0;
+    final maxCount = _counts.values.fold<int>(1, (a, b) => a > b ? a : b);
+
+    const barColors = {
+      5: Color(0xFF137333),
+      4: Color(0xFF689F38),
+      3: Color(0xFFFDD835),
+      2: Color(0xFFFB8C00),
+      1: Color(0xFFF4511E),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0x55070B19),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    avg.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 38,
+                      fontWeight: FontWeight.w400,
+                      color: Colors.white,
+                      height: 1.0,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: List.generate(5, (i) {
+                          final starVal = i + 1;
+                          IconData icon;
+                          if (avg >= starVal) {
+                            icon = Icons.star;
+                          } else if (avg >= starVal - 0.5) {
+                            icon = Icons.star_half;
+                          } else {
+                            icon = Icons.star_border;
+                          }
+                          return Icon(icon, size: 14, color: const Color(0xFFF5C451));
+                        }),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Text(
+                            '$total',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.person, size: 13, color: Color(0xFF94A3B8)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              children: [5, 4, 3, 2, 1].map((star) {
+                final count = _counts[star] ?? 0;
+                final frac = total > 0 ? (count / maxCount) : 0.0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: frac.clamp(0.04, 1.0),
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: barColors[star],
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
         ],
       ),
     );
