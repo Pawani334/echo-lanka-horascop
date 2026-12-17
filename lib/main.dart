@@ -240,12 +240,12 @@ class HoroscopeHomeScreen extends StatefulWidget {
 }
 
 class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
-  final _nameCtrl = TextEditingController(text: 'කසුන් පෙරේරා');
-  final _dobCtrl = TextEditingController(text: '1995-08-14');
-  final _tobCtrl = TextEditingController(text: '08:30');
-  final _placeCtrl = TextEditingController(text: 'National Hospital of Sri Lanka (Colombo)');
-  final _latCtrl = TextEditingController(text: '6.9186');
-  final _lonCtrl = TextEditingController(text: '79.8690');
+  final _nameCtrl = TextEditingController();
+  final _dobCtrl = TextEditingController();
+  final _tobCtrl = TextEditingController();
+  final _placeCtrl = TextEditingController();
+  final _latCtrl = TextEditingController();
+  final _lonCtrl = TextEditingController();
   final _tzCtrl = TextEditingController(text: '5.5');
 
   HoroscopeResult? _chart;
@@ -254,17 +254,17 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   List<Map<String, dynamic>> _savedCharts = [];
 
   int _activeTab = 0; // 0 = Kendara, 1 = Porondam
-  final _gNameCtrl = TextEditingController(text: 'කසුන් පෙරේරා');
-  final _gDobCtrl = TextEditingController(text: '1995-08-14');
-  final _gTobCtrl = TextEditingController(text: '08:30');
-  final _gLatCtrl = TextEditingController(text: '6.9186');
-  final _gLonCtrl = TextEditingController(text: '79.8690');
+  final _gNameCtrl = TextEditingController();
+  final _gDobCtrl = TextEditingController();
+  final _gTobCtrl = TextEditingController();
+  final _gLatCtrl = TextEditingController();
+  final _gLonCtrl = TextEditingController();
 
-  final _bNameCtrl = TextEditingController(text: 'නිමේෂා සිල්වා');
-  final _bDobCtrl = TextEditingController(text: '1998-03-22');
-  final _bTobCtrl = TextEditingController(text: '10:15');
-  final _bLatCtrl = TextEditingController(text: '7.2870');
-  final _bLonCtrl = TextEditingController(text: '80.6315');
+  final _bNameCtrl = TextEditingController();
+  final _bDobCtrl = TextEditingController();
+  final _bTobCtrl = TextEditingController();
+  final _bLatCtrl = TextEditingController();
+  final _bLonCtrl = TextEditingController();
 
   PorondamResult? _porondam;
   bool _porondamLoading = false;
@@ -282,12 +282,34 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   int get _totalShares => _waShares + _fbShares + _ttShares + _xShares + _igShares;
   bool get _pdfUnlocked => _waShares >= 4 && _fbShares >= 3 && _ttShares >= 3 && _totalShares >= 10;
 
+  String get _storageKey => 'echo_lanka_saved_${widget.user?.uid ?? "guest"}';
+  String get _lastInputKey => 'echo_lanka_last_${widget.user?.uid ?? "guest"}';
+
   @override
   void initState() {
     super.initState();
     _loadShareCounts();
-    _generate();
+    _restoreLastInput();
     _loadSavedCharts();
+  }
+
+  void _restoreLastInput() {
+    try {
+      final raw = web.window.localStorage.getItem(_lastInputKey);
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        _nameCtrl.text = '${m['name'] ?? ''}';
+        _dobCtrl.text = '${m['dob'] ?? ''}';
+        _tobCtrl.text = '${m['tob'] ?? ''}';
+        _placeCtrl.text = '${m['placeName'] ?? ''}';
+        _latCtrl.text = '${m['lat'] ?? ''}';
+        _lonCtrl.text = '${m['lon'] ?? ''}';
+        _tzCtrl.text = '${m['tz'] ?? '5.5'}';
+        if (_dobCtrl.text.isNotEmpty && _tobCtrl.text.isNotEmpty) {
+          _generate();
+        }
+      }
+    } catch (_) {}
   }
 
   void _loadShareCounts() {
@@ -314,27 +336,47 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Future<void> _generate() async {
+    final dob = _dobCtrl.text.trim();
+    final tob = _tobCtrl.text.trim();
+    if (dob.isEmpty || tob.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('කරුණාකර උපන් දිනය (YYYY-MM-DD) සහ උපන් වේලාව (HH:MM) ඇතුළත් කරන්න.')),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
-      final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9186;
-      final lon = double.tryParse(_lonCtrl.text.trim()) ?? 79.8690;
+      final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9271;
+      final lon = double.tryParse(_lonCtrl.text.trim()) ?? 79.8612;
       double tz = double.tryParse(_tzCtrl.text.trim()) ?? 5.5;
       String tzNote = 'UTC +$tz';
 
       if (AstrologyEngine.isSriLankaCoord(lat, lon)) {
-        final hist = AstrologyEngine.getSriLankaHistoricalTz(
-          _dobCtrl.text.trim(),
-          _tobCtrl.text.trim(),
-        );
+        final hist = AstrologyEngine.getSriLankaHistoricalTz(dob, tob);
         tz = hist.tz;
         tzNote = hist.note;
         _tzCtrl.text = tz.toString();
       }
 
+      try {
+        web.window.localStorage.setItem(
+          _lastInputKey,
+          jsonEncode({
+            'name': _nameCtrl.text.trim(),
+            'dob': dob,
+            'tob': tob,
+            'placeName': _placeCtrl.text.trim(),
+            'lat': lat.toString(),
+            'lon': lon.toString(),
+            'tz': tz.toString(),
+          }),
+        );
+      } catch (_) {}
+
       final res = await AstrologyEngine.calculate(
         name: _nameCtrl.text.trim().isEmpty ? 'Guest' : _nameCtrl.text.trim(),
-        dob: _dobCtrl.text.trim(),
-        tob: _tobCtrl.text.trim(),
+        dob: dob,
+        tob: tob,
         placeName: _placeCtrl.text.trim(),
         lat: lat,
         lon: lon,
@@ -387,10 +429,10 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Future<void> _loadSavedCharts() async {
-    // Load local saved charts first
+    // Load per-user local saved charts first
     final localList = <Map<String, dynamic>>[];
     try {
-      final raw = web.window.localStorage.getItem('echo_lanka_saved_charts');
+      final raw = web.window.localStorage.getItem(_storageKey);
       if (raw != null) {
         final decoded = jsonDecode(raw) as List<dynamic>;
         for (final item in decoded) {
@@ -431,14 +473,14 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       'createdAt': DateTime.now().millisecondsSinceEpoch,
     };
 
-    // Always save locally in localStorage so it works offline & regardless of Firestore rules
+    // Always save per-user in localStorage so it works offline & regardless of Firestore rules
     final localRec = {'id': 'local_${DateTime.now().millisecondsSinceEpoch}', ...rec};
     setState(() {
       _savedCharts.insert(0, localRec);
     });
     try {
       web.window.localStorage.setItem(
-        'echo_lanka_saved_charts',
+        _storageKey,
         jsonEncode(_savedCharts.take(30).toList()),
       );
     } catch (_) {}
@@ -453,7 +495,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         savedCloud = true;
         await _loadSavedCharts();
       } catch (_) {
-        // Fallback already saved locally
+        // Fallback already saved locally per user
       }
     }
 
@@ -839,8 +881,35 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   Widget _buildResultsArea(AppLang l) {
     final c = _chart;
-    if (c == null) {
+    if (_loading) {
       return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+    }
+    if (c == null) {
+      return _card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+          child: Column(
+            children: [
+              const Text('☸', style: TextStyle(fontSize: 48, color: Color(0xFFF5C451))),
+              const SizedBox(height: 12),
+              Text(
+                I18n.t(l, 'birthDetailsTitle'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l == AppLang.si
+                    ? 'වම් පස ඇති පෝරමයේ නම, උපන් දිනය (YYYY-MM-DD), උපන් වේලාව (HH:MM) සහ උපන් ස්ථානය ඇතුළත් කර "කේන්දරය සාදන්න" බොත්තම ඔබන්න.'
+                    : l == AppLang.ta
+                        ? 'பிறப்பு விவரங்களை உள்ளிட்டு "ஜாதகம் கணிக்கவும்" என்பதைக் கிளிக் செய்யவும்.'
+                        : 'Enter Name, Date of Birth (YYYY-MM-DD), Time of Birth (HH:MM), and Place of Birth, then click Generate Horoscope.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     final lagnaRashi = I18n.rashis[c.lagna.rashiIdx];
