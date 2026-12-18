@@ -1,5 +1,8 @@
+import 'package:flutter/services.dart';
+
 class PlatformHelper {
   static final Map<String, String> _mem = {};
+  static const _channel = MethodChannel('echo_lanka/launcher');
 
   static String? getLocalStorage(String key) => _mem[key];
 
@@ -7,7 +10,11 @@ class PlatformHelper {
     _mem[key] = value;
   }
 
-  static void openUrl(String url) {}
+  static void openUrl(String url) {
+    try {
+      _channel.invokeMethod('openUrl', {'url': url});
+    } catch (_) {}
+  }
 
   static void printPage() {}
 

@@ -127,11 +127,25 @@ class DailyRashiPrediction {
   final int rashiIdx;
   final int rating;
   final Map<AppLang, String> summary;
+  final Map<AppLang, String> careerFinance;
+  final Map<AppLang, String> loveFamily;
+  final Map<AppLang, String> health;
+  final Map<AppLang, String> remedyTip;
+  final Map<AppLang, String> luckyColor;
+  final String luckyNumber;
+  final String luckyTime;
 
   const DailyRashiPrediction({
     required this.rashiIdx,
     required this.rating,
     required this.summary,
+    required this.careerFinance,
+    required this.loveFamily,
+    required this.health,
+    required this.remedyTip,
+    required this.luckyColor,
+    required this.luckyNumber,
+    required this.luckyTime,
   });
 }
 
@@ -1223,35 +1237,93 @@ class AstrologyEngine {
     final pls = _fallbackPlanets(jd);
     final moonSid = _norm360((pls['Moon']!['tropicalLon'] as double) - ayanamsa);
     final moonRashi = (moonSid / 30.0).floor() % 12;
+    final horas = getHorasForDay(nowLocal);
+    final bestHora = horas.subha.isNotEmpty ? horas.subha.first : '07:00–08:00';
 
     final out = <DailyRashiPrediction>[];
     for (var r = 0; r < 12; r++) {
+      final rashi = I18n.rashis[r];
       final moonHouse = ((moonRashi - r + 12) % 12) + 1;
-      int rating;
-      Map<AppLang, String> msg;
-      if ([1, 3, 6, 10, 11].contains(moonHouse)) {
-        rating = 5;
-        msg = {
-          AppLang.si: 'චන්ද්‍රයා ඔබේ $moonHouse වන භාවයේ ගමන් කරන බැවින් අද දිනය ඉතා සුබදායකයි. රැකියා, මූල්‍ය හා නව ආරම්භ සඳහා ජයග්‍රහණ හිමිවේ.',
-          AppLang.en: 'Moon transits your auspicious House $moonHouse today. Strong momentum for career, finances, and successful initiatives.',
-          AppLang.ta: 'சந்திரன் உங்கள் $moonHouse-வது வீட்டில் சஞ்சரிப்பதால் இன்று மிகவும் சுபமான நாள். தொழில் மற்றும் நிதியில் வெற்றி கிடைக்கும்.',
-        };
-      } else if ([2, 5, 7, 9].contains(moonHouse)) {
-        rating = 4;
-        msg = {
-          AppLang.si: 'චන්ද්‍රයා $moonHouse වන භාවයේ සිටින අතර පවුලේ සතුට, අධ්‍යාපන සහ සමාජ සබඳතා සඳහා යහපත් ප්‍රතිඵල ගෙන දෙයි.',
-          AppLang.en: 'Moon in House $moonHouse favors family harmony, learning, partnerships, and steady daily progress.',
-          AppLang.ta: 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் குடும்ப மகிழ்ச்சி, கல்வி மற்றும் உறவுகளில் நன்மை ஏற்படும்.',
-        };
-      } else {
-        rating = 3;
-        msg = {
-          AppLang.si: 'චන්ද්‍රයා $moonHouse වන භාවයේ ගමන් කරන බැවින් ඉවසීමෙන් කටයුතු කරන්න. වැදගත් තීරණ රාහු කාලයෙන් පසුව ගැනීම සුදුසුයි.',
-          AppLang.en: 'Moon in House $moonHouse advises patience and calm planning. Schedule major decisions outside Rahu Kalaya.',
-          AppLang.ta: 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் பொறுமையுடன் செயல்படவும். முக்கிய முடிவுகளை ராகு காலத்திற்குப் பிறகு எடுக்கவும்.',
-        };
-      }
-      out.add(DailyRashiPrediction(rashiIdx: r, rating: rating, summary: msg));
+      final isTop = [1, 3, 6, 10, 11].contains(moonHouse);
+      final isGood = [2, 5, 7, 9].contains(moonHouse);
+      final rating = isTop ? 5 : isGood ? 4 : 3;
+
+      final summary = {
+        AppLang.si: isTop
+            ? 'චන්ද්‍රයා ඔබේ $moonHouse වන භාවයේ ගමන් කරන බැවින් අද දිනය ඉතා ප්‍රබල හා සුබදායකයි. බලාපොරොත්තු වූ වැදගත් කටයුතු සාර්ථක වේ.'
+            : isGood
+                ? 'චන්ද්‍රයා $moonHouse වන භාවයේ සිටින අතර සමබර හා ප්‍රීතිමත් දිනයකි. පැරණි මිතුරන් හා සහයෝගයෙන් වැඩ කටයුතු සාර්ථක වේ.'
+                : 'චන්ද්‍රයා $moonHouse වන භාවයේ ගමන් කරන බැවින් කලබල නොවී ඉවසීමෙන් කටයුතු කරන්න. රාහු කාලය මගහැර වැදගත් වැඩ අරඹන්න.',
+        AppLang.en: isTop
+            ? 'Moon transits your auspicious House $moonHouse today, bringing high energy, clarity, and success in key initiatives.'
+            : isGood
+                ? 'Moon in House $moonHouse brings a balanced, harmonious day with supportive interactions and steady progress.'
+                : 'Moon in House $moonHouse advises calm pacing and careful review before making big commitments.',
+        AppLang.ta: isTop
+            ? 'சந்திரன் உங்கள் $moonHouse-வது வீட்டில் சஞ்சரிப்பதால் இன்று மிகவும் சுபமான நாளாகும். முக்கிய முயற்சிகளில் வெற்றி கிடைக்கும்.'
+            : isGood
+                ? 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் இனிமையான மற்றும் சமநிலையான நாளாக அமையும்.'
+                : 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் பொறுமையுடன் செயல்படுவது நல்லது.',
+      };
+
+      final careerFinance = {
+        AppLang.si: isTop
+            ? 'රැකියා ස්ථානයේ ප්‍රධානීන්ගේ පැසසුම් හිමිවන අතර නව ආදායම් මාර්ග හෝ මූල්‍ය ලාභ උදා වේ.'
+            : isGood
+                ? 'ව්‍යාපාර හා රැකියා කටයුතු සාමාන්‍ය පරිදි සාර්ථකව සිදුවේ. අනවශ්‍ය වියදම් පාලනය කරන්න.'
+                : 'මූල්‍ය ගනුදෙනුවලදී දෙවරක් සිතා බලන්න. නව ආයෝජන සඳහා හෙට දිනය වඩාත් සුදුසුයි.',
+        AppLang.en: isTop
+            ? 'Strong workplace recognition, productive meetings, and favorable cash flow or new income opportunities.'
+            : isGood
+                ? 'Steady workflow and reliable financial balance; avoid impulsive spending.'
+                : 'Double-check financial documents and postpone risky investments until a stronger transit.',
+        AppLang.ta: isTop
+            ? 'பணியிடத்தில் பாராட்டுகளும் புதிய வருமான வாய்ப்புகளும் கிடைக்கும்.'
+            : isGood
+                ? 'தொழில் மற்றும் நிதி நிலை சீராக இருக்கும்; தேவையற்ற செலவுகளைத் தவிர்க்கவும்.'
+                : 'பணப் பரிவர்த்தனைகளில் கவனமாக இருக்கவும்.',
+      };
+
+      final loveFamily = {
+        AppLang.si: isGood || isTop
+            ? 'පවුලේ සාමාජිකයන් සහ සහකරු/සහකාරිය සමඟ සතුටුදායක හා සෙනෙහසින් පිරි කාලයක් ගත කළ හැකිය.'
+            : 'පවුලේ කටයුතුවලදී මෘදු වචන භාවිතා කරන්න; අනවශ්‍ය වාද විවාදවලින් වළකින්න.',
+        AppLang.en: isGood || isTop
+            ? 'Warm conversations, mutual support, and joyful moments with spouse, partner, and family.'
+            : 'Practice gentle communication and patience with loved ones to avoid minor misunderstandings.',
+        AppLang.ta: isGood || isTop
+            ? 'குடும்பம் மற்றும் வாழ்க்கைத் துணையுடன் மகிழ்ச்சியான நேரம் அமையும்.'
+            : 'குடும்பத்தில் இனிமையாகப் பேசி வாக்குவாதங்களைத் தவிர்க்கவும்.',
+      };
+
+      final health = {
+        AppLang.si: 'ප්‍රමාණවත් ජලය පානය කරන්න. උදෑසන ඇවිදීම හෝ සුළු ව්‍යායාම මගින් ශරීර සුවතාවය රැකගත හැකිය.',
+        AppLang.en: 'Stay hydrated, eat light balanced meals, and take short breaks to maintain mental freshness.',
+        AppLang.ta: 'போதுமான தண்ணீர் அருந்தவும் மற்றும் இலகுவான உடற்பயிற்சி செய்யவும்.',
+      };
+
+      final remedyTip = {
+        AppLang.si: 'උදෑසන වැඩිහිටියන්ට ගෞරව කර මෛත්‍රී සිතින් දවස අරඹන්න. සුබ හෝරාව (${bestHora.split(' ').first}) භාවිතා කරන්න.',
+        AppLang.en: 'Start your morning with mindfulness, gratitude, and schedule key tasks during Subha Hora ($bestHora).',
+        AppLang.ta: 'தியானத்துடன் நாளைத் தொடங்கி சுப ஹோரையில் ($bestHora) முக்கிய பணிகளைச் செய்யவும்.',
+      };
+
+      out.add(DailyRashiPrediction(
+        rashiIdx: r,
+        rating: rating,
+        summary: summary,
+        careerFinance: careerFinance,
+        loveFamily: loveFamily,
+        health: health,
+        remedyTip: remedyTip,
+        luckyColor: {
+          AppLang.si: rashi['colSi']!,
+          AppLang.en: rashi['colEn']!,
+          AppLang.ta: rashi['colTa']!,
+        },
+        luckyNumber: rashi['nums']!,
+        luckyTime: bestHora,
+      ));
     }
     return out;
   }

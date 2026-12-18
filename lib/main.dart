@@ -93,6 +93,8 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
+  static const int _currentAppVersionCode = 2;
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +109,75 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
         });
       }
     });
+    if (!kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkAppUpdate());
+    }
+  }
+
+  Future<void> _checkAppUpdate() async {
+    try {
+      final uri = Uri.parse('https://pawani334.github.io/echo-lanka-horascop/version.json');
+      final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200 || !mounted) return;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final remoteCode = (data['versionCode'] as num?)?.toInt() ?? 0;
+      if (remoteCode > _currentAppVersionCode && mounted) {
+        final l = widget.lang;
+        final apkUrl = (data['apkUrl'] as String?) ??
+            'https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk';
+        final notes = l == AppLang.si
+            ? (data['notesSi'] as String? ?? '')
+            : l == AppLang.ta
+                ? (data['notesTa'] as String? ?? '')
+                : (data['notesEn'] as String? ?? '');
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF101730),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFFF5C451)),
+            ),
+            title: Text(
+              l == AppLang.si
+                  ? '🚀 නව යාවත්කාලීනයක් (Update) ඇත!'
+                  : l == AppLang.ta
+                      ? '🚀 புதிய பதிப்பு தயார்!'
+                      : '🚀 New App Update Available!',
+              style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            content: Text(
+              '$notes\n\nVersion: ${data['versionName'] ?? ''}',
+              style: const TextStyle(fontSize: 13.5, height: 1.45),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(I18n.t(l, 'closeBtn')),
+              ),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  PlatformHelper.openUrl(apkUrl);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF137333),
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.download, size: 17),
+                label: Text(
+                  l == AppLang.si
+                      ? 'නව අනුවාදය බාගන්න'
+                      : l == AppLang.ta
+                          ? 'புதுப்பிக்கவும்'
+                          : 'Download Update',
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -148,20 +219,31 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
           style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16.5, fontWeight: FontWeight.bold),
         ),
         content: SizedBox(
-          width: 520,
-          height: 440,
+          width: 560,
+          height: 480,
           child: ListView.builder(
             itemCount: preds.length,
             itemBuilder: (_, i) {
               final p = preds[i];
               final rashiName = I18n.rashis[p.rashiIdx][l.name] ?? '';
+              final lblGen = l == AppLang.si ? '🌟 පොදු පලාපල' : l == AppLang.ta ? '🌟 பொது பலன்' : '🌟 General';
+              final lblCar = l == AppLang.si ? '💼 රැකියාව සහ ධනය' : l == AppLang.ta ? '💼 தொழில் & நிதி' : '💼 Career & Finance';
+              final lblLov = l == AppLang.si ? '❤️ ප්‍රේමය සහ පවුල' : l == AppLang.ta ? '❤️ குடும்பம் & அன்பு' : '❤️ Love & Family';
+              final lblHea = l == AppLang.si ? '🩺 සෞඛ්‍යය' : l == AppLang.ta ? '🩺 ஆரோக்கியம்' : '🩺 Health';
+              final lblTip = l == AppLang.si ? '🙏 විශේෂ උපදෙස' : l == AppLang.ta ? '🙏 பரிகாரம்' : '🙏 Daily Tip';
+              final lblLuck = l == AppLang.si
+                  ? '🎨 වර්ණය: ${p.luckyColor[l]} | 🔢 අංකය: ${p.luckyNumber} | ⏰ සුබ වේලාව: ${p.luckyTime}'
+                  : l == AppLang.ta
+                      ? '🎨 நிறம்: ${p.luckyColor[l]} | 🔢 எண்: ${p.luckyNumber} | ⏰ சுப நேரம்: ${p.luckyTime}'
+                      : '🎨 Color: ${p.luckyColor[l]} | 🔢 Number: ${p.luckyNumber} | ⏰ Lucky Time: ${p.luckyTime}';
+
               return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0x0DFFFFFF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0x33F5C451)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0x44F5C451)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,21 +251,39 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(rashiName, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                        Text(rashiName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
                         Row(
                           children: List.generate(
                             5,
                             (s) => Icon(
                               s < p.rating ? Icons.star : Icons.star_border,
-                              size: 14,
+                              size: 15,
                               color: const Color(0xFFF5C451),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(p.summary[l] ?? '', style: const TextStyle(fontSize: 12.8, height: 1.45)),
+                    const Divider(color: Color(0x1FFFFFFF), height: 14),
+                    Text('$lblGen: ${p.summary[l] ?? ''}', style: const TextStyle(fontSize: 12.6, height: 1.45)),
+                    const SizedBox(height: 5),
+                    Text('$lblCar: ${p.careerFinance[l] ?? ''}', style: const TextStyle(fontSize: 12.6, height: 1.45)),
+                    const SizedBox(height: 5),
+                    Text('$lblLov: ${p.loveFamily[l] ?? ''}', style: const TextStyle(fontSize: 12.6, height: 1.45)),
+                    const SizedBox(height: 5),
+                    Text('$lblHea: ${p.health[l] ?? ''}', style: const TextStyle(fontSize: 12.6, height: 1.45)),
+                    const SizedBox(height: 5),
+                    Text('$lblTip: ${p.remedyTip[l] ?? ''}', style: const TextStyle(fontSize: 12.4, color: Color(0xFF6EE7B7), height: 1.45)),
+                    const SizedBox(height: 7),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0x22F5C451),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(lblLuck, style: const TextStyle(fontSize: 11.8, color: Color(0xFFFDE68A), fontWeight: FontWeight.w600)),
+                    ),
                   ],
                 ),
               );
