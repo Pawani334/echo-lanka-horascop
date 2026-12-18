@@ -216,7 +216,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
           children: [
             Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.fromLTRB(24, kIsWeb ? 72 : 24, 24, 24),
                 child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Container(
@@ -343,9 +343,10 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
             ),
           ),
         ),
-            Positioned(
-              top: 16,
-              right: 16,
+            if (kIsWeb)
+              Positioned(
+                top: 16,
+                right: 16,
               child: SafeArea(
                 child: ElevatedButton.icon(
                   onPressed: () => PlatformHelper.openUrl('downloads/echo-lanka-horascop.apk'),

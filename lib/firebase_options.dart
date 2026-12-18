@@ -15,7 +15,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAlaDlSbw0-CSh7HHDXCA0ldyI9O0bmHBk',
+    apiKey: 'AIzaSyC84nTfxPCc2a93VASo4VWsX52282ip9Jw',
     appId: '1:841042081085:android:628167c33a979d692e4154',
     messagingSenderId: '841042081085',
     projectId: 'kendara-bc717',
