@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -86,6 +88,31 @@ class LoginGateScreen extends StatefulWidget {
 class _LoginGateScreenState extends State<LoginGateScreen> {
   bool _signingIn = false;
   String? _error;
+  late Timer _clockTimer;
+  DateTime _now = DateTime.now();
+  late DailyAstroSummary _daily;
+
+  @override
+  void initState() {
+    super.initState();
+    _daily = AstrologyEngine.getDailyAstroSummary(_now);
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() {
+          _now = DateTime.now();
+          if (_now.second == 0) {
+            _daily = AstrologyEngine.getDailyAstroSummary(_now);
+          }
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer.cancel();
+    super.dispose();
+  }
 
   Future<void> _handleGoogleSignIn() async {
     setState(() {
@@ -93,12 +120,83 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       _error = null;
     });
     try {
-      await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+      }
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _signingIn = false);
     }
+  }
+
+  void _showDailyLagnaDialog(AppLang l) {
+    final preds = AstrologyEngine.getDailyLagnaPredictions(_now);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101730),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0x47F5C451)),
+        ),
+        title: Text(
+          '🌟 ${I18n.t(l, 'dailyLagnaTitle')}',
+          style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16.5, fontWeight: FontWeight.bold),
+        ),
+        content: SizedBox(
+          width: 520,
+          height: 440,
+          child: ListView.builder(
+            itemCount: preds.length,
+            itemBuilder: (_, i) {
+              final p = preds[i];
+              final rashiName = I18n.rashis[p.rashiIdx][l.name] ?? '';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0x0DFFFFFF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x33F5C451)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(rashiName, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                        Row(
+                          children: List.generate(
+                            5,
+                            (s) => Icon(
+                              s < p.rating ? Icons.star : Icons.star_border,
+                              size: 14,
+                              color: const Color(0xFFF5C451),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(p.summary[l] ?? '', style: const TextStyle(fontSize: 12.8, height: 1.45)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(I18n.t(l, 'closeBtn')),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -162,7 +260,29 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
+                    // Animated Astrological Date, Time, Rahu Kalaya & Subha Hora
+                    _buildAstroClockCard(l),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showDailyLagnaDialog(l),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0x28F5C451),
+                          foregroundColor: const Color(0xFFFDE68A),
+                          side: const BorderSide(color: Color(0x88F5C451)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 18),
+                        label: Text(
+                          I18n.t(l, 'dailyLagnaBtn'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     if (_error != null) ...[
                       Container(
                         padding: const EdgeInsets.all(10),
@@ -252,6 +372,94 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       ),
     );
   }
+
+  Widget _buildAstroClockCard(AppLang l) {
+    final hh = _now.hour.toString().padLeft(2, '0');
+    final mm = _now.minute.toString().padLeft(2, '0');
+    final ss = _now.second.toString().padLeft(2, '0');
+    final dateStr = '${_now.year}-${_now.month.toString().padLeft(2, '0')}-${_now.day.toString().padLeft(2, '0')}';
+    final vara = I18n.varas[_daily.varaIdx][l.name] ?? '';
+    final nak = I18n.nakshatras[_daily.nakIdx][l.name] ?? '';
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 900),
+      builder: (context, val, child) => Opacity(opacity: val, child: child),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0x331E293B), Color(0x44312E81)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x55F5C451)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.schedule, size: 18, color: Color(0xFFF5C451)),
+                const SizedBox(width: 6),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: Text(
+                    '$hh:$mm:$ss',
+                    key: ValueKey('$hh:$mm:$ss'),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFFDE68A),
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$dateStr · $vara',
+              style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${I18n.t(l, 'todayNakshatra')}: $nak · ${_daily.tithi}',
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+            ),
+            const Divider(color: Color(0x22FFFFFF), height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('⚠ ${I18n.t(l, 'todayRahuKalaya')}',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFFFDA4AF), fontWeight: FontWeight.bold)),
+                      Text(_daily.rahuKalaya, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('✨ ${I18n.t(l, 'todaySubhaHora')}',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF6EE7B7), fontWeight: FontWeight.bold)),
+                      Text(
+                        _daily.subhaHoras.isNotEmpty ? _daily.subhaHoras.first : '07:00–08:00',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class HoroscopeHomeScreen extends StatefulWidget {
@@ -301,6 +509,18 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   PorondamResult? _porondam;
   bool _porondamLoading = false;
+
+  String _muhurthaEvent = 'house';
+  final _mNameCtrl = TextEditingController();
+  final _mDobCtrl = TextEditingController();
+  final _mTobCtrl = TextEditingController();
+  final _mPlaceCtrl = TextEditingController();
+  final _mLatCtrl = TextEditingController(text: '6.9271');
+  final _mLonCtrl = TextEditingController(text: '79.8612');
+  final _mStartCtrl = TextEditingController(
+    text: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
+  );
+  List<MuhurthaWindow> _muhurthas = [];
 
   int _selectedStars = 5;
   final _ratingCommentCtrl = TextEditingController();
@@ -630,6 +850,38 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     }
   }
 
+  void _findMuhurthas() {
+    final dob = _mDobCtrl.text.trim();
+    final tob = _mTobCtrl.text.trim();
+    if (dob.isEmpty || tob.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('කරුණාකර උපන් දිනය (YYYY-MM-DD) සහ උපන් වේලාව (HH:MM) ඇතුළත් කරන්න.')),
+      );
+      return;
+    }
+    final lat = double.tryParse(_mLatCtrl.text.trim()) ?? 6.9271;
+    final lon = double.tryParse(_mLonCtrl.text.trim()) ?? 79.8612;
+    final tz = AstrologyEngine.isSriLankaCoord(lat, lon)
+        ? AstrologyEngine.getSriLankaHistoricalTz(dob, tob).tz
+        : 5.5;
+    DateTime startDt = DateTime.now();
+    try {
+      final p = _mStartCtrl.text.trim().split('-').map(int.parse).toList();
+      if (p.length == 3) startDt = DateTime(p[0], p[1], p[2]);
+    } catch (_) {}
+
+    final res = AstrologyEngine.findSubhaMuhurthas(
+      personDob: dob,
+      personTob: tob,
+      lat: lat,
+      lon: lon,
+      tz: tz,
+      eventType: _muhurthaEvent,
+      startDate: startDt,
+    );
+    setState(() => _muhurthas = res);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = widget.lang;
@@ -655,7 +907,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   const SizedBox(height: 14),
                   _buildModeTabs(l),
                   const SizedBox(height: 18),
-                  if (_activeTab == 1)
+                  if (_activeTab == 2)
+                    _buildMuhurthaView(l)
+                  else if (_activeTab == 1)
                     _buildPorondamView(l)
                   else if (isWide)
                     Row(
@@ -1466,6 +1720,177 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       children: [
         tabBtn(0, Icons.auto_awesome, I18n.t(l, 'tabKendara')),
         tabBtn(1, Icons.favorite, I18n.t(l, 'tabPorondam')),
+        tabBtn(2, Icons.event_available, I18n.t(l, 'tabMuhurtha')),
+      ],
+    );
+  }
+
+  Widget _buildMuhurthaView(AppLang l) {
+    final events = {
+      'house': l == AppLang.si
+          ? 'නිවසක් තැනීම / අත්තිවාරම් දැමීම / ගෙවැදීම'
+          : l == AppLang.ta
+              ? 'வீடு கட்டுதல் / அடிக்கல் / புதுமனை புகுதல்'
+              : 'House Construction / Foundation / Housewarming',
+      'marriage': l == AppLang.si
+          ? 'විවාහ මංගල්‍යය / පෝරුවේ චාරිත්‍ර'
+          : l == AppLang.ta
+              ? 'திருமணம் / சுப முகூர்த்தம்'
+              : 'Marriage / Poruwa Ceremony',
+      'business': l == AppLang.si
+          ? 'නව ව්‍යාපාර ආරම්භය / ගිවිසුම්'
+          : l == AppLang.ta
+              ? 'புதிய தொழில் தொடக்கம்'
+              : 'New Business Opening / Signing',
+      'vehicle': l == AppLang.si
+          ? 'වාහන මිලදී ගැනීම / දුර ගමන්'
+          : l == AppLang.ta
+              ? 'வாகனம் வாங்குதல் / பயணம்'
+              : 'Vehicle Purchase / Auspicious Travel',
+      'education': l == AppLang.si
+          ? 'අධ්‍යාපන ආරම්භය / අකුරු කියවීම'
+          : l == AppLang.ta
+              ? 'கல்வி தொடக்கம் / ஏடு தொடக்கல்'
+              : 'Education Start / Akuru Kiyawima',
+    };
+
+    return Column(
+      children: [
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('🗓 ${I18n.t(l, 'muhurthaTitle')}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+              const SizedBox(height: 14),
+              Text(I18n.t(l, 'eventType'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: _muhurthaEvent,
+                dropdownColor: const Color(0xFF131C3D),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: const Color(0xBF070B19),
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                items: events.entries
+                    .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 13))))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _muhurthaEvent = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 650;
+                  final fields1 = [
+                    Expanded(child: _field(I18n.t(l, 'fullName'), _mNameCtrl)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _field('${I18n.t(l, 'dob')} (YYYY-MM-DD)', _mDobCtrl)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _field('${I18n.t(l, 'tob')} (HH:MM)', _mTobCtrl)),
+                  ];
+                  final fields2 = [
+                    Expanded(child: _field(I18n.t(l, 'placeOfBirth'), _mPlaceCtrl)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _field(I18n.t(l, 'targetStartDate'), _mStartCtrl)),
+                  ];
+                  if (wide) {
+                    return Column(
+                      children: [
+                        Row(children: fields1),
+                        const SizedBox(height: 10),
+                        Row(children: fields2),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      _field(I18n.t(l, 'fullName'), _mNameCtrl),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _field(I18n.t(l, 'dob'), _mDobCtrl)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _field(I18n.t(l, 'tob'), _mTobCtrl)),
+                      ]),
+                      const SizedBox(height: 8),
+                      _field(I18n.t(l, 'placeOfBirth'), _mPlaceCtrl),
+                      const SizedBox(height: 8),
+                      _field(I18n.t(l, 'targetStartDate'), _mStartCtrl),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _findMuhurthas,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF5C451),
+                    foregroundColor: const Color(0xFF090D1E),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.event_available),
+                  label: Text(I18n.t(l, 'findMuhurthaBtn'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_muhurthas.isNotEmpty)
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('✨ ${I18n.t(l, 'bestMuhurthaTimes')}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                const SizedBox(height: 4),
+                Text(I18n.t(l, 'avoidRahu'), style: const TextStyle(fontSize: 12, color: Color(0xFF6EE7B7))),
+                const SizedBox(height: 14),
+                ..._muhurthas.map((m) => Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0x0AFFFFFF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0x44F5C451)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${m.dateStr} · ${I18n.varas[m.varaIdx][l.name]}',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFFFDE68A)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0x3334D399),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text('${m.score}%', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7))),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '⏰ ${m.bestTimeWindow}  |  🧭 ${m.direction[l]}  |  ⚠ ${I18n.t(l, 'todayRahuKalaya')}: ${m.rahuKalaya}',
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF38BDF8), fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(m.guidance[l] ?? '', style: const TextStyle(fontSize: 13, height: 1.45)),
+                        ],
+                      ),
+                    )),
+              ],
+            ),
+          ),
       ],
     );
   }

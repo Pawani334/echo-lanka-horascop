@@ -105,6 +105,60 @@ class PorondamResult {
   });
 }
 
+class DailyAstroSummary {
+  final int varaIdx;
+  final int nakIdx;
+  final String tithi;
+  final String rahuKalaya;
+  final List<String> subhaHoras;
+  final String currentHoraPlanet;
+
+  const DailyAstroSummary({
+    required this.varaIdx,
+    required this.nakIdx,
+    required this.tithi,
+    required this.rahuKalaya,
+    required this.subhaHoras,
+    required this.currentHoraPlanet,
+  });
+}
+
+class DailyRashiPrediction {
+  final int rashiIdx;
+  final int rating;
+  final Map<AppLang, String> summary;
+
+  const DailyRashiPrediction({
+    required this.rashiIdx,
+    required this.rating,
+    required this.summary,
+  });
+}
+
+class MuhurthaWindow {
+  final String dateStr;
+  final int varaIdx;
+  final int nakIdx;
+  final String tithi;
+  final String bestTimeWindow;
+  final String rahuKalaya;
+  final Map<AppLang, String> direction;
+  final Map<AppLang, String> guidance;
+  final int score;
+
+  const MuhurthaWindow({
+    required this.dateStr,
+    required this.varaIdx,
+    required this.nakIdx,
+    required this.tithi,
+    required this.bestTimeWindow,
+    required this.rahuKalaya,
+    required this.direction,
+    required this.guidance,
+    required this.score,
+  });
+}
+
 class HoroscopeResult {
   final String name;
   final String dob;
@@ -1097,5 +1151,205 @@ class AstrologyEngine {
       items: items,
       verdict: verdict,
     );
+  }
+
+  /// Rahu Kalaya for Sri Lanka (approximate 06:00 Sunrise - 18:00 Sunset)
+  static String getRahuKalaya(int weekdaySun0) {
+    const slots = [
+      '16:30 – 18:00', // Sunday
+      '07:30 – 09:00', // Monday
+      '15:00 – 16:30', // Tuesday
+      '12:00 – 13:30', // Wednesday
+      '13:30 – 15:00', // Thursday
+      '10:30 – 12:00', // Friday
+      '09:00 – 10:30', // Saturday
+    ];
+    return slots[weekdaySun0 % 7];
+  }
+
+  /// Subha Horas (Jupiter, Venus, Mercury, Moon) based on weekday Chaldean Hora sequence
+  static ({List<String> subha, String currentHora}) getHorasForDay(DateTime dt) {
+    final sun0 = dt.weekday % 7;
+    const dayLords = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
+    const chaldean = ['Saturn', 'Jupiter', 'Mars', 'Sun', 'Venus', 'Mercury', 'Moon'];
+    final startIdx = chaldean.indexOf(dayLords[sun0]);
+
+    final subha = <String>[];
+    String current = dayLords[sun0];
+    final currentHourSinceSunrise = (dt.hour - 6).clamp(0, 23);
+
+    for (var h = 0; h < 12; h++) {
+      final planet = chaldean[(startIdx + h) % 7];
+      final startH = (6 + h).toString().padLeft(2, '0');
+      final endH = (7 + h).toString().padLeft(2, '0');
+      if (h == currentHourSinceSunrise) {
+        current = planet;
+      }
+      if (['Jupiter', 'Venus', 'Mercury', 'Moon'].contains(planet)) {
+        subha.add('$startH:00–$endH:00 ($planet)');
+      }
+    }
+    return (subha: subha, currentHora: current);
+  }
+
+  static DailyAstroSummary getDailyAstroSummary(DateTime nowLocal) {
+    final utc = nowLocal.subtract(const Duration(hours: 5, minutes: 30));
+    final jd = computeJulianDay(DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute));
+    final ayanamsa = computeLahiriAyanamsa(jd);
+    final pls = _fallbackPlanets(jd);
+    final sunSid = _norm360((pls['Sun']!['tropicalLon'] as double) - ayanamsa);
+    final moonSid = _norm360((pls['Moon']!['tropicalLon'] as double) - ayanamsa);
+    final nakIdx = (moonSid / (360.0 / 27.0)).floor() % 27;
+    final diff = _norm360(moonSid - sunSid);
+    final tithiIdx = (diff / 12.0).floor() + 1;
+    final tithi = tithiIdx <= 15 ? 'Shukla $tithiIdx' : 'Krishna ${tithiIdx - 15}';
+    final sun0 = nowLocal.weekday % 7;
+    final horas = getHorasForDay(nowLocal);
+
+    return DailyAstroSummary(
+      varaIdx: sun0,
+      nakIdx: nakIdx,
+      tithi: tithi,
+      rahuKalaya: getRahuKalaya(sun0),
+      subhaHoras: horas.subha.take(4).toList(),
+      currentHoraPlanet: horas.currentHora,
+    );
+  }
+
+  static List<DailyRashiPrediction> getDailyLagnaPredictions(DateTime nowLocal) {
+    final utc = nowLocal.subtract(const Duration(hours: 5, minutes: 30));
+    final jd = computeJulianDay(DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute));
+    final ayanamsa = computeLahiriAyanamsa(jd);
+    final pls = _fallbackPlanets(jd);
+    final moonSid = _norm360((pls['Moon']!['tropicalLon'] as double) - ayanamsa);
+    final moonRashi = (moonSid / 30.0).floor() % 12;
+
+    final out = <DailyRashiPrediction>[];
+    for (var r = 0; r < 12; r++) {
+      final moonHouse = ((moonRashi - r + 12) % 12) + 1;
+      int rating;
+      Map<AppLang, String> msg;
+      if ([1, 3, 6, 10, 11].contains(moonHouse)) {
+        rating = 5;
+        msg = {
+          AppLang.si: 'චන්ද්‍රයා ඔබේ $moonHouse වන භාවයේ ගමන් කරන බැවින් අද දිනය ඉතා සුබදායකයි. රැකියා, මූල්‍ය හා නව ආරම්භ සඳහා ජයග්‍රහණ හිමිවේ.',
+          AppLang.en: 'Moon transits your auspicious House $moonHouse today. Strong momentum for career, finances, and successful initiatives.',
+          AppLang.ta: 'சந்திரன் உங்கள் $moonHouse-வது வீட்டில் சஞ்சரிப்பதால் இன்று மிகவும் சுபமான நாள். தொழில் மற்றும் நிதியில் வெற்றி கிடைக்கும்.',
+        };
+      } else if ([2, 5, 7, 9].contains(moonHouse)) {
+        rating = 4;
+        msg = {
+          AppLang.si: 'චන්ද්‍රයා $moonHouse වන භාවයේ සිටින අතර පවුලේ සතුට, අධ්‍යාපන සහ සමාජ සබඳතා සඳහා යහපත් ප්‍රතිඵල ගෙන දෙයි.',
+          AppLang.en: 'Moon in House $moonHouse favors family harmony, learning, partnerships, and steady daily progress.',
+          AppLang.ta: 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் குடும்ப மகிழ்ச்சி, கல்வி மற்றும் உறவுகளில் நன்மை ஏற்படும்.',
+        };
+      } else {
+        rating = 3;
+        msg = {
+          AppLang.si: 'චන්ද්‍රයා $moonHouse වන භාවයේ ගමන් කරන බැවින් ඉවසීමෙන් කටයුතු කරන්න. වැදගත් තීරණ රාහු කාලයෙන් පසුව ගැනීම සුදුසුයි.',
+          AppLang.en: 'Moon in House $moonHouse advises patience and calm planning. Schedule major decisions outside Rahu Kalaya.',
+          AppLang.ta: 'சந்திரன் $moonHouse-வது வீட்டில் இருப்பதால் பொறுமையுடன் செயல்படவும். முக்கிய முடிவுகளை ராகு காலத்திற்குப் பிறகு எடுக்கவும்.',
+        };
+      }
+      out.add(DailyRashiPrediction(rashiIdx: r, rating: rating, summary: msg));
+    }
+    return out;
+  }
+
+  static List<MuhurthaWindow> findSubhaMuhurthas({
+    required String personDob,
+    required String personTob,
+    required double lat,
+    required double lon,
+    required double tz,
+    required String eventType,
+    required DateTime startDate,
+  }) {
+    final dobParts = personDob.split('-').map(int.parse).toList();
+    final tobParts = personTob.split(':').map(int.parse).toList();
+    final birthUtc = DateTime.utc(dobParts[0], dobParts[1], dobParts[2], tobParts[0], tobParts[1])
+        .subtract(Duration(minutes: (tz * 60).round()));
+    final birthJd = computeJulianDay(birthUtc);
+    final birthAya = computeLahiriAyanamsa(birthJd);
+    final birthMoonSid = _norm360((_fallbackPlanets(birthJd)['Moon']!['tropicalLon'] as double) - birthAya);
+    final birthNakIdx = (birthMoonSid / (360.0 / 27.0)).floor() % 27;
+
+    // Auspicious Nakshatras by event category
+    const goodNaksByEvent = {
+      'house': [3, 4, 7, 11, 12, 16, 20, 21, 22, 25, 26],
+      'marriage': [3, 4, 10, 11, 12, 14, 16, 18, 20, 21, 25, 26],
+      'business': [0, 3, 6, 7, 12, 13, 14, 16, 21, 26],
+      'vehicle': [0, 3, 6, 7, 12, 14, 21, 22, 26],
+      'education': [0, 4, 6, 7, 12, 14, 21, 26],
+    };
+    final preferredNaks = goodNaksByEvent[eventType] ?? goodNaksByEvent['house']!;
+
+    const directions = [
+      {AppLang.si: 'නැගෙනහිර දිශාව', AppLang.en: 'East Direction', AppLang.ta: 'கிழக்கு திசை'},
+      {AppLang.si: 'උතුරු දිශාව', AppLang.en: 'North Direction', AppLang.ta: 'வடக்கு திசை'},
+      {AppLang.si: 'ඊසාන දිශාව', AppLang.en: 'North-East Direction', AppLang.ta: 'வடகிழக்கு திசை'},
+    ];
+
+    final results = <MuhurthaWindow>[];
+    for (var dayOffset = 0; dayOffset < 30; dayOffset++) {
+      final candidate = DateTime(startDate.year, startDate.month, startDate.day + dayOffset, 8, 30);
+      final utc = candidate.subtract(const Duration(hours: 5, minutes: 30));
+      final jd = computeJulianDay(DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute));
+      final aya = computeLahiriAyanamsa(jd);
+      final pls = _fallbackPlanets(jd);
+      final sunSid = _norm360((pls['Sun']!['tropicalLon'] as double) - aya);
+      final moonSid = _norm360((pls['Moon']!['tropicalLon'] as double) - aya);
+      final nakIdx = (moonSid / (360.0 / 27.0)).floor() % 27;
+
+      // Tara Bala check (1-9) from birth Nakshatra
+      final tara = ((nakIdx - birthNakIdx + 27) % 27) % 9 + 1;
+      final goodTara = [2, 4, 6, 8, 9].contains(tara); // Sampat, Kshema, Sadhana, Mitra, Parama Mitra
+
+      final diff = _norm360(moonSid - sunSid);
+      final tithiIdx = (diff / 12.0).floor() + 1;
+      final tithiNum = tithiIdx <= 15 ? tithiIdx : tithiIdx - 15;
+      final isRikta = [4, 9, 14].contains(tithiNum);
+      final isAmavasya = tithiIdx == 30;
+
+      if (!goodTara || isRikta || isAmavasya) continue;
+
+      final sun0 = candidate.weekday % 7;
+      final isBestWeekday = [1, 3, 4, 5].contains(sun0); // Mon, Wed, Thu, Fri
+      final isPreferredNak = preferredNaks.contains(nakIdx);
+
+      var score = 70;
+      if (isBestWeekday) score += 15;
+      if (isPreferredNak) score += 15;
+      if (tara == 2 || tara == 9) score += 5;
+      score = score.clamp(0, 100);
+
+      final horas = getHorasForDay(candidate);
+      final bestWindow = horas.subha.isNotEmpty ? horas.subha.first : '08:00–09:00';
+      final rahu = getRahuKalaya(sun0);
+      final tithiStr = tithiIdx <= 15 ? 'Shukla $tithiNum' : 'Krishna $tithiNum';
+      final dir = directions[sun0 % directions.length];
+      final nakNameSi = I18n.nakshatras[nakIdx]['si']!;
+      final nakNameEn = I18n.nakshatras[nakIdx]['en']!;
+      final nakNameTa = I18n.nakshatras[nakIdx]['ta']!;
+
+      results.add(MuhurthaWindow(
+        dateStr: '${candidate.year}-${candidate.month.toString().padLeft(2, '0')}-${candidate.day.toString().padLeft(2, '0')}',
+        varaIdx: sun0,
+        nakIdx: nakIdx,
+        tithi: tithiStr,
+        bestTimeWindow: bestWindow,
+        rahuKalaya: rahu,
+        direction: dir,
+        score: score,
+        guidance: {
+          AppLang.si: '$nakNameSi නැකැත සහ තාරා බලය ($tara/9) ඉතා සුබයි. රාහු කාලය ($rahu) මගහැර ${dir[AppLang.si]} බලා කටයුතු අරඹන්න.',
+          AppLang.en: '$nakNameEn Nakshatra with Tara Bala ($tara/9) is auspicious. Avoid Rahu Kalaya ($rahu) and face ${dir[AppLang.en]}.',
+          AppLang.ta: '$nakNameTa நட்சத்திரம் மற்றும் தாரா பலம் ($tara/9) சிறப்பானது. ராகு காலம் ($rahu) தவிர்த்து ${dir[AppLang.ta]} நோக்கித் தொடங்கவும்.',
+        },
+      ));
+    }
+
+    results.sort((a, b) => b.score.compareTo(a.score));
+    return results.take(8).toList();
   }
 }

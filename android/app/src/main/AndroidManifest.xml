@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="echo_lanka_horascop_flutter"
+        android:label="Echo Lanka Horascop"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
