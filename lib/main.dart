@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'ad_video_widget.dart';
 import 'astrology_engine.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
@@ -537,6 +538,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   String get _storageKey => 'echo_lanka_saved_${widget.user?.uid ?? "guest"}';
   String get _lastInputKey => 'echo_lanka_last_${widget.user?.uid ?? "guest"}';
+  String get _ratedKey => 'echo_lanka_rated_${widget.user?.uid ?? "guest"}';
+
+  bool _showBottomAd = true;
+  bool _showSideAd = true;
+  int _bottomAdIdx = 1;
+  int _sideAdIdx = 2;
 
   @override
   void initState() {
@@ -544,6 +551,100 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     _loadShareCounts();
     _restoreLastInput();
     _loadSavedCharts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && PlatformHelper.getLocalStorage(_ratedKey) != 'true') {
+        _showMandatoryRatingPopup();
+      }
+    });
+  }
+
+  void _showMandatoryRatingPopup() {
+    final l = widget.lang;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: const Color(0xFF101730),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFFF5C451), width: 1.5),
+            ),
+            title: Text(
+              '⭐ ${I18n.t(l, 'rateAppTitle')}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l == AppLang.si
+                        ? 'ඉදිරියට යාමට කරුණාකර Echo Lanka Horascop ඇප් එක තරු වලින් අගයන්න (Rate).'
+                        : l == AppLang.ta
+                            ? 'தொடர Echo Lanka Horascop செயலியை மதிப்பிடவும்.'
+                            : 'Please rate Echo Lanka Horascop to continue.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (idx) {
+                      final starNum = idx + 1;
+                      return IconButton(
+                        iconSize: 34,
+                        onPressed: () {
+                          setState(() => _selectedStars = starNum);
+                          setDialogState(() {});
+                        },
+                        icon: Icon(
+                          starNum <= _selectedStars ? Icons.star : Icons.star_border,
+                          color: const Color(0xFFF5C451),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _ratingCommentCtrl,
+                    decoration: InputDecoration(
+                      hintText: I18n.t(l, 'ratingCommentHint'),
+                      filled: true,
+                      fillColor: const Color(0xBF070B19),
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    await _submitRating();
+                    PlatformHelper.setLocalStorage(_ratedKey, 'true');
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF5C451),
+                    foregroundColor: const Color(0xFF090D1E),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  icon: const Icon(Icons.thumb_up, size: 17),
+                  label: Text(I18n.t(l, 'submitRating'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _restoreLastInput() {
@@ -888,53 +989,85 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     final isWide = MediaQuery.of(context).size.width >= 980;
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-0.6, -0.8),
-            radius: 1.5,
-            colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
-          ),
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1280),
-              child: Column(
-                children: [
-                  _buildTopBar(l),
-                  const SizedBox(height: 14),
-                  _buildModeTabs(l),
-                  const SizedBox(height: 18),
-                  if (_activeTab == 2)
-                    _buildMuhurthaView(l)
-                  else if (_activeTab == 1)
-                    _buildPorondamView(l)
-                  else if (isWide)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: 370, child: _buildSidebar(l)),
-                        const SizedBox(width: 22),
-                        Expanded(child: _buildResultsArea(l)),
-                      ],
-                    )
-                  else
-                    Column(
-                      children: [
-                        _buildSidebar(l),
-                        const SizedBox(height: 20),
-                        _buildResultsArea(l),
-                      ],
-                    ),
-                  const SizedBox(height: 12),
-                  _buildRatingCard(l),
-                ],
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(-0.6, -0.8),
+                radius: 1.5,
+                colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
+              ),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Column(
+                    children: [
+                      _buildTopBar(l),
+                      const SizedBox(height: 14),
+                      _buildModeTabs(l),
+                      const SizedBox(height: 18),
+                      if (_activeTab == 2)
+                        _buildMuhurthaView(l)
+                      else if (_activeTab == 1)
+                        _buildPorondamView(l)
+                      else if (isWide)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: 370, child: _buildSidebar(l)),
+                            const SizedBox(width: 22),
+                            Expanded(child: _buildResultsArea(l)),
+                          ],
+                        )
+                      else
+                        Column(
+                          children: [
+                            _buildSidebar(l),
+                            const SizedBox(height: 20),
+                            _buildResultsArea(l),
+                          ],
+                        ),
+                      const SizedBox(height: 12),
+                      _buildRatingCard(l),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          // Side Video Ad Pop-up (Right Side)
+          if (_showSideAd && isWide)
+            Positioned(
+              right: 16,
+              top: 100,
+              child: _buildVideoAdPopup(
+                l: l,
+                adIndex: _sideAdIdx,
+                width: 230,
+                height: 300,
+                onNext: () => setState(() => _sideAdIdx = (_sideAdIdx % 6) + 1),
+                onSkip: () => setState(() => _showSideAd = false),
+              ),
+            ),
+          // Bottom Video Ad Pop-up
+          if (_showBottomAd)
+            Positioned(
+              left: 16,
+              bottom: 14,
+              child: _buildVideoAdPopup(
+                l: l,
+                adIndex: _bottomAdIdx,
+                width: isWide ? 320 : MediaQuery.of(context).size.width - 32,
+                height: 160,
+                onNext: () => setState(() => _bottomAdIdx = (_bottomAdIdx % 6) + 1),
+                onSkip: () => setState(() => _showBottomAd = false),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -2071,6 +2204,77 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildVideoAdPopup({
+    required AppLang l,
+    required int adIndex,
+    required double width,
+    required double height,
+    required VoidCallback onNext,
+    required VoidCallback onSkip,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: const Color(0xFF090D1E),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFF5C451), width: 1.5),
+          boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 20)],
+        ),
+        child: Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AdVideoPlayer(
+                key: ValueKey('ad_$adIndex'),
+                videoSrc: 'ads/ad$adIndex.mp4',
+              ),
+            ),
+            Positioned(
+              top: 6,
+              left: 6,
+              child: InkWell(
+                onTap: onNext,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0x55F5C451)),
+                  ),
+                  child: Text(
+                    'Ad $adIndex/6 ⏭',
+                    style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 10.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: InkWell(
+                onTap: onSkip,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xD9FB7185),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l == AppLang.si ? 'ස්කිප් ✕' : l == AppLang.ta ? 'தவிர் ✕' : 'Skip ✕',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
