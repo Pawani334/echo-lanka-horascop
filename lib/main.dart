@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
 import 'astrology_engine.dart';
+import 'community_chat.dart';
 import 'extra_views.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
@@ -94,7 +95,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 3;
+  static const int _currentAppVersionCode = 4;
 
   @override
   void initState() {
@@ -1288,6 +1289,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         return GemstoneView(lang: l);
       case 13:
         return TarotView(lang: l);
+      case 14:
+        // Community chat — requires login
+        if (widget.user != null) {
+          return CommunityChatView(lang: l, user: widget.user!);
+        }
+        return _buildLoginRequiredCard(l);
       default:
         if (isWide) {
           return Row(
@@ -1374,6 +1381,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(11, '🎯', 'navLottery'),
         navItem(12, '💎', 'navGemstone'),
         navItem(13, '🃏', 'navTarot'),
+        navItem(14, '💬', 'navChat'),
       ],
     );
   }
@@ -2710,6 +2718,55 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
           const SizedBox(height: 2),
           Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoginRequiredCard(AppLang l) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: const Color(0xD1101730),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x47F5C451)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('💬', style: TextStyle(fontSize: 48)),
+          const SizedBox(height: 14),
+          Text(
+            l == AppLang.si
+                ? 'ජ්‍යෝතිෂ් කතාබහ ශාලාව'
+                : l == AppLang.ta
+                    ? 'ஜோதிட அரட்டை அரங்கம்'
+                    : 'Astrology Community Chat',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l == AppLang.si
+                ? 'Chat ශාලාවට ඇතුළු වීමට Google ගිණුමෙන් ලොගින් වන්න.'
+                : l == AppLang.ta
+                    ? 'அரட்டை அரங்கில் நுழைய Google கணக்கு மூலம் உள்நுழைவும்.'
+                    : 'Please sign in with Google to join the community chat.',
+            style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: widget.onSignOut, // triggers sign-in flow
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black87,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.login, size: 18),
+            label: Text(I18n.t(l, 'signInGoogle'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
         ],
       ),
     );

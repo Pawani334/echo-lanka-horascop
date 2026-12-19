@@ -560,6 +560,7 @@ class I18n {
       'navLottery': 'සුභ ලොතරැයි අංක',
       'navGemstone': 'ඔබට සුභ මැණික් ගල',
       'navTarot': 'Tarot Card කියවීම',
+      'navChat': '💬 ජ්‍යෝතිෂ් Chat',
     },
     AppLang.en: {
       'appTitle': 'Echo Lanka Horascop',
@@ -685,8 +686,7 @@ class I18n {
       'navLottery': 'Lucky Lottery Numbers',
       'navGemstone': 'Lucky Gemstone',
       'navTarot': 'Tarot Card Reading',
-    },
-    AppLang.ta: {
+      'navChat': '💬 Astrology Chat',
       'appTitle': 'Echo Lanka Horascop',
       'appSubtitle': 'NASA JPL Horizons கிரக தரவு & வேத ஜோதிட ஆய்வு',
       'loginWelcomeTitle': 'Echo Lanka Horascop க்கு வரவேற்கிறோம்',
@@ -810,8 +810,7 @@ class I18n {
       'navLottery': 'அதிர்ஷ்ட லாட்டரி எண்கள்',
       'navGemstone': 'அதிர்ஷ்ட ரத்தினம்',
       'navTarot': 'Tarot கார்டு பலன்',
-    },
-  };
+      'navChat': '💬 ஜோதிட Chat',
 
   static String planetName(AppLang lang, String key) {
     final map = {

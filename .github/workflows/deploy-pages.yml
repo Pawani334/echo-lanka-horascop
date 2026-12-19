@@ -55,9 +55,9 @@ jobs:
             "versionName": "$VERSION_NAME",
             "versionCode": $VERSION_CODE,
             "apkUrl": "$APK_URL",
-            "notesSi": "🚀 නව යාවත්කාලීනයක් ලබා ගත හැකිය! v$VERSION_NAME\n✅ ස්ථාන Auto-detect (රට/නගරය/timezone)\n✅ Privacy Policy & Terms සහ ලෝකයේ රෝහල් 200+ සෙවීම\n✅ Bug fixes & performance improvements",
-            "notesEn": "🚀 New update available! v$VERSION_NAME\n✅ Auto-detect country/city/timezone on login\n✅ Privacy Policy & Terms & Conditions added\n✅ 200+ world hospitals & cities search\n✅ Bug fixes & performance improvements",
-            "notesTa": "🚀 புதிய பதிப்பு தயார்! v$VERSION_NAME\n✅ நாடு/நகரம்/timezone தன்னியக்க கண்டறிவு\n✅ Privacy Policy & Terms சேர்க்கப்பட்டது\n✅ 200+ உலக மருத்துவமனைகள் தேடல்\n✅ Bug fixes & மேலும் மேம்பாடுகள்"
+            "notesSi": "🚀 නව යාවත්කාලීනයක් ලබා ගත හැකිය! v$VERSION_NAME\n✅ ජ්‍යෝතිෂ් Community Chat (Public + Private, Block)\n✅ User Profile (Avatar, Bio, Lagna)\n✅ Online presence indicator\n✅ Content filter (18+/links/phone/politics block)\n✅ Bug fixes & performance improvements",
+            "notesEn": "🚀 New update available! v$VERSION_NAME\n✅ Astrology Community Chat (Public + Private DMs, Block users)\n✅ User Profile (avatar, bio, lagna)\n✅ Online presence indicator\n✅ Content filter: blocks 18+, links, phone numbers, political content\n✅ Bug fixes & performance improvements",
+            "notesTa": "🚀 புதிய பதிப்பு தயார்! v$VERSION_NAME\n✅ ஜோதிட Community Chat (பொது + தனிப்பட்ட, தடுத்தல்)\n✅ பயனர் சுயவிவரம் (அவதார், Bio, ராசி)\n✅ Online நிலை காட்டி\n✅ உள்ளடக்க வடிகட்டி: 18+, இணைப்புகள், தொலைபேசி எண்கள் தடுக்கப்படும்\n✅ Bug fixes & மேலும் மேம்பாடுகள்"
           }
           EOF
           echo "Generated version.json: versionName=$VERSION_NAME, versionCode=$VERSION_CODE"
