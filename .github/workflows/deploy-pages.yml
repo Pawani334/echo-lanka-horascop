@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -38,7 +38,59 @@ jobs:
         run: |
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
             cp build/app/outputs/flutter-apk/app-release.apk build/web/downloads/echo-lanka-horascop.apk
+            echo "APK_BUILT=true" >> $GITHUB_ENV
+          else
+            echo "APK_BUILT=false" >> $GITHUB_ENV
           fi
+
+      # ── Extract version from pubspec.yaml ─────────────────────────────────
+      - name: Generate version.json
+        run: |
+          VERSION_LINE=$(grep '^version:' pubspec.yaml | head -1)
+          VERSION_NAME=$(echo "$VERSION_LINE" | sed 's/version: //' | cut -d'+' -f1 | tr -d ' ')
+          VERSION_CODE=$(echo "$VERSION_LINE" | cut -d'+' -f2 | tr -d ' ')
+          APK_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/downloads/echo-lanka-horascop.apk"
+          cat > build/web/version.json << EOF
+          {
+            "versionName": "$VERSION_NAME",
+            "versionCode": $VERSION_CODE,
+            "apkUrl": "$APK_URL",
+            "notesSi": "🚀 නව යාවත්කාලීනයක් ලබා ගත හැකිය! v$VERSION_NAME\n✅ ස්ථාන Auto-detect (රට/නගරය/timezone)\n✅ Privacy Policy & Terms සහ ලෝකයේ රෝහල් 200+ සෙවීම\n✅ Bug fixes & performance improvements",
+            "notesEn": "🚀 New update available! v$VERSION_NAME\n✅ Auto-detect country/city/timezone on login\n✅ Privacy Policy & Terms & Conditions added\n✅ 200+ world hospitals & cities search\n✅ Bug fixes & performance improvements",
+            "notesTa": "🚀 புதிய பதிப்பு தயார்! v$VERSION_NAME\n✅ நாடு/நகரம்/timezone தன்னியக்க கண்டறிவு\n✅ Privacy Policy & Terms சேர்க்கப்பட்டது\n✅ 200+ உலக மருத்துவமனைகள் தேடல்\n✅ Bug fixes & மேலும் மேம்பாடுகள்"
+          }
+          EOF
+          echo "Generated version.json: versionName=$VERSION_NAME, versionCode=$VERSION_CODE"
+
+      # ── Create GitHub Release with APK when new version is pushed ─────────
+      - name: Create GitHub Release
+        if: env.APK_BUILT == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION_LINE=$(grep '^version:' pubspec.yaml | head -1)
+          VERSION_NAME=$(echo "$VERSION_LINE" | sed 's/version: //' | cut -d'+' -f1 | tr -d ' ')
+          TAG="v$VERSION_NAME"
+          # Delete existing tag/release if it exists
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          git tag -d "$TAG" 2>/dev/null || true
+          # Create new release with APK attached
+          gh release create "$TAG" \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --title "Echo Lanka Horascop $TAG" \
+            --notes "## Echo Lanka Horascop $TAG
+
+          ### What's New / අලුත් දේ / புதிய மாற்றங்கள்
+          - ✅ Auto-detect country/city/timezone on login (ip-api.com)
+          - ✅ World hospitals & cities — 200+ presets searchable in English / සිංහල / தமிழ்
+          - ✅ Privacy Policy & Terms & Conditions added
+          - ✅ Search field improvements (icon, hint, clear button, timezone label)
+          - ✅ Bug fixes and performance improvements
+
+          ### Download / බාගත කිරීම
+          Download the APK from the assets below and install on Android."
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

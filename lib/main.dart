@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
 import 'astrology_engine.dart';
+import 'extra_views.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
 import 'kendara_chart.dart';
@@ -93,7 +94,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 2;
+  static const int _currentAppVersionCode = 3;
 
   @override
   void initState() {
@@ -595,6 +596,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   bool _loading = false;
   List<PlacePreset> _placeSuggestions = [];
   List<Map<String, dynamic>> _savedCharts = [];
+  bool _locationDetected = false; // tracks whether auto-location already ran
 
   int _activeTab = 0; // 0 = Kendara, 1 = Porondam
   final _gNameCtrl = TextEditingController();
@@ -652,11 +654,55 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     _loadShareCounts();
     _restoreLastInput();
     _loadSavedCharts();
+    // Auto-detect location on first open if no saved input exists
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && PlatformHelper.getLocalStorage(_ratedKey) != 'true') {
         _showMandatoryRatingPopup();
       }
+      // Only auto-detect if place/lat fields are still empty (no saved data)
+      if (_placeCtrl.text.isEmpty && _latCtrl.text.isEmpty) {
+        _autoDetectLocation();
+      }
     });
+  }
+
+  /// Auto-detect user country, lat, lon and timezone via ip-api.com (free, no key).
+  /// Only runs once per session and only if the place/lat fields are empty.
+  Future<void> _autoDetectLocation() async {
+    if (_locationDetected) return;
+    _locationDetected = true;
+    try {
+      final uri = Uri.parse('http://ip-api.com/json/?fields=status,city,country,lat,lon,timezone,offset');
+      final resp = await http.get(uri).timeout(const Duration(seconds: 5));
+      if (resp.statusCode != 200 || !mounted) return;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if ((data['status'] as String?) != 'success') return;
+
+      final city = (data['city'] as String?) ?? '';
+      final country = (data['country'] as String?) ?? '';
+      final lat = (data['lat'] as num?)?.toDouble();
+      final lon = (data['lon'] as num?)?.toDouble();
+      final offsetSec = (data['offset'] as num?)?.toInt() ?? 0;
+      final tz = offsetSec / 3600.0;
+
+      if (lat == null || lon == null || !mounted) return;
+
+      // Only fill if still empty (user hasn't typed anything)
+      if (_placeCtrl.text.isEmpty) {
+        setState(() {
+          _placeCtrl.text = city.isNotEmpty && country.isNotEmpty
+              ? '$city, $country'
+              : country.isNotEmpty
+                  ? country
+                  : 'Detected Location';
+          _latCtrl.text = lat.toStringAsFixed(4);
+          _lonCtrl.text = lon.toStringAsFixed(4);
+          _tzCtrl.text = tz.toString();
+        });
+      }
+    } catch (_) {
+      // Silently ignore — network unavailable etc.
+    }
   }
 
   void _showMandatoryRatingPopup() {
@@ -844,39 +890,82 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     }
   }
 
+  /// Estimate UTC offset from longitude when no accurate timezone is known.
+  static double _estimateTzFromLon(double lat, double lon) {
+    // Sri Lanka / India band
+    if (lat >= 5.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.5) return 5.5;
+    // Nepal
+    if (lat >= 26.0 && lat <= 30.5 && lon >= 79.0 && lon <= 88.5) return 5.75;
+    // Myanmar
+    if (lat >= 10.0 && lat <= 28.5 && lon >= 92.0 && lon <= 101.5) return 6.5;
+    // Iran
+    if (lat >= 25.0 && lat <= 40.0 && lon >= 44.0 && lon <= 64.0) return 3.5;
+    // General longitude estimate (rounded to nearest 0.5h)
+    return (lon / 15.0 * 2).round() / 2.0;
+  }
+
   Future<void> _searchPlaces(String query) async {
     final q = query.trim().toLowerCase();
+
+    // Phase 1: instant local filter — searches all 3 language name fields
     final local = sriLankaPlaces
         .where((p) =>
             q.isEmpty ||
             p.name.toLowerCase().contains(q) ||
             p.nameSi.toLowerCase().contains(q) ||
             p.nameTa.toLowerCase().contains(q))
-        .take(6)
+        .take(8)
         .toList();
 
     setState(() => _placeSuggestions = local);
 
-    if (q.length >= 3) {
+    // Phase 2: Nominatim OSM free geocoding (fires at 2+ chars for speed)
+    if (q.length >= 2) {
       try {
         final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
           'q': query,
           'format': 'json',
-          'limit': '4',
+          'limit': '6',
+          'addressdetails': '0',
+          'accept-language': 'en',
         });
-        final resp = await http.get(uri, headers: {'User-Agent': 'EchoLankaHorascop/1.0'}).timeout(const Duration(seconds: 4));
+        final resp = await http
+            .get(uri, headers: {
+              'User-Agent': 'EchoLankaHorascop/1.0 (contact@echolanka.app)',
+              'Accept-Language': 'en',
+            })
+            .timeout(const Duration(seconds: 5));
         if (resp.statusCode == 200) {
           final items = jsonDecode(resp.body) as List<dynamic>;
           final remote = items.map((item) {
             final lat = double.parse(item['lat'] as String);
             final lon = double.parse(item['lon'] as String);
-            final isSlOrIn = (lat >= 5.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.5);
-            final tz = isSlOrIn ? 5.5 : (lon / 15.0 * 2).round() / 2.0;
+            final tz = _estimateTzFromLon(lat, lon);
             final disp = item['display_name'] as String;
-            return PlacePreset(name: disp, nameSi: disp, nameTa: disp, lat: lat, lon: lon, tz: tz);
+            // Trim very long display names to keep the dropdown readable
+            final shortDisp = disp.length > 80 ? '${disp.substring(0, 77)}…' : disp;
+            return PlacePreset(
+              name: shortDisp,
+              nameSi: shortDisp,
+              nameTa: shortDisp,
+              lat: lat,
+              lon: lon,
+              tz: tz,
+            );
           }).toList();
+
           if (mounted) {
-            setState(() => _placeSuggestions = [...local, ...remote].take(8).toList());
+            // Local presets first (they have proper tri-lingual names),
+            // then Nominatim results, capped at 10 total.
+            final merged = [...local];
+            for (final r in remote) {
+              final duplicate = merged.any(
+                (p) => (p.lat - r.lat).abs() < 0.01 && (p.lon - r.lon).abs() < 0.01,
+              );
+              if (!duplicate) merged.add(r);
+              if (merged.length >= 10) break;
+            }
+            setState(() => _placeSuggestions = merged);
           }
         }
       } catch (_) {}
@@ -1090,6 +1179,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     final isWide = MediaQuery.of(context).size.width >= 980;
 
     return Scaffold(
+      drawer: isWide ? null : Drawer(backgroundColor: const Color(0xFF0A1229), child: SafeArea(child: _buildNavSidebar(l, isDrawer: true))),
       body: Stack(
         children: [
           Container(
@@ -1100,44 +1190,41 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
               ),
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1280),
-                  child: Column(
-                    children: [
-                      _buildTopBar(l),
-                      const SizedBox(height: 14),
-                      _buildModeTabs(l),
-                      const SizedBox(height: 18),
-                      if (_activeTab == 2)
-                        _buildMuhurthaView(l)
-                      else if (_activeTab == 1)
-                        _buildPorondamView(l)
-                      else if (isWide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isWide)
+                  Container(
+                    width: 245,
+                    height: MediaQuery.of(context).size.height,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF0A1432),
+                      border: Border(right: BorderSide(color: Color(0x28F5C451))),
+                    ),
+                    child: _buildNavSidebar(l),
+                  ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180),
+                        child: Column(
                           children: [
-                            SizedBox(width: 370, child: _buildSidebar(l)),
-                            const SizedBox(width: 22),
-                            Expanded(child: _buildResultsArea(l)),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            _buildSidebar(l),
+                            _buildTopBar(l, showMenuBtn: !isWide),
+                            const SizedBox(height: 16),
+                            _buildActiveSection(l, isWide),
+                            const SizedBox(height: 12),
+                            _buildRatingCard(l),
                             const SizedBox(height: 20),
-                            _buildResultsArea(l),
+                            _buildFooterLinks(l),
                           ],
                         ),
-                      const SizedBox(height: 12),
-                      _buildRatingCard(l),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
           // Side Video Ad Pop-up (Right Side)
@@ -1173,7 +1260,125 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     );
   }
 
-  Widget _buildTopBar(AppLang l) {
+  Widget _buildActiveSection(AppLang l, bool isWide) {
+    switch (_activeTab) {
+      case 1:
+        return _buildPorondamView(l);
+      case 2:
+        return _buildMuhurthaView(l);
+      case 3:
+        return ThathkalaView(lang: l);
+      case 4:
+        return PanchangaView(lang: l);
+      case 5:
+        return GocharaView(lang: l);
+      case 6:
+        return DailyHoroscopeView(lang: l);
+      case 7:
+        return YearlyForecastView(lang: l);
+      case 8:
+        return TodayLuckView(lang: l);
+      case 9:
+        return PalmistryView(lang: l);
+      case 10:
+        return NumerologyView(lang: l);
+      case 11:
+        return LotteryNumbersView(lang: l);
+      case 12:
+        return GemstoneView(lang: l);
+      case 13:
+        return TarotView(lang: l);
+      default:
+        if (isWide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 350, child: _buildSidebar(l)),
+              const SizedBox(width: 20),
+              Expanded(child: _buildResultsArea(l)),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            _buildSidebar(l),
+            const SizedBox(height: 20),
+            _buildResultsArea(l),
+          ],
+        );
+    }
+  }
+
+  Widget _buildNavSidebar(AppLang l, {bool isDrawer = false}) {
+    Widget navItem(int idx, String emoji, String labelKey) {
+      final active = _activeTab == idx;
+      return InkWell(
+        onTap: () {
+          setState(() => _activeTab = idx);
+          if (idx == 1 && _porondam == null) _checkPorondam();
+          if (isDrawer) Navigator.of(context).pop();
+        },
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: active ? const Color(0x28F5C451) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: active ? const Border(left: BorderSide(color: Color(0xFFF5C451), width: 3)) : null,
+          ),
+          child: Row(
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  I18n.t(l, labelKey),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                    color: active ? const Color(0xFFFDE68A) : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          child: Text(I18n.t(l, 'secAstrology'),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFF5C451))),
+        ),
+        navItem(0, '📜', 'navKendara'),
+        navItem(3, '🕒', 'navThathkala'),
+        navItem(4, '📆', 'navPanchanga'),
+        navItem(5, '🌍', 'navGochara'),
+        navItem(6, '☀️', 'navDaily'),
+        navItem(1, '💑', 'navPorondam'),
+        navItem(2, '⭐', 'navMuhurtha'),
+        navItem(7, '📅', 'navYearly'),
+        navItem(8, '🌟', 'navLuck'),
+        const Divider(color: Color(0x1FFFFFFF), height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          child: Text(I18n.t(l, 'secOther'),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFF5C451))),
+        ),
+        navItem(9, '🖐', 'navPalmistry'),
+        navItem(10, '🔢', 'navNumerology'),
+        navItem(11, '🎯', 'navLottery'),
+        navItem(12, '💎', 'navGemstone'),
+        navItem(13, '🃏', 'navTarot'),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(AppLang l, {bool showMenuBtn = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
@@ -1190,6 +1395,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (showMenuBtn)
+                Builder(
+                  builder: (ctx) => IconButton(
+                    icon: const Icon(Icons.menu, color: Color(0xFFFDE68A)),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
+                ),
               Container(
                 width: 44,
                 height: 44,
@@ -1303,39 +1515,86 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 controller: _placeCtrl,
                 onChanged: _searchPlaces,
                 onTap: () => _searchPlaces(_placeCtrl.text),
+                style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: const Color(0xBF070B19),
                   isDense: true,
+                  hintText: I18n.t(l, 'placeSearchHint'),
+                  hintStyle: const TextStyle(fontSize: 12, color: Color(0x88FFFFFF)),
+                  prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                  suffixIcon: _placeCtrl.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 16, color: Color(0xFF94A3B8)),
+                          onPressed: () {
+                            _placeCtrl.clear();
+                            setState(() => _placeSuggestions = []);
+                          },
+                        )
+                      : null,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               if (_placeSuggestions.isNotEmpty)
                 Container(
                   margin: const EdgeInsets.only(top: 4),
-                  constraints: const BoxConstraints(maxHeight: 190),
+                  constraints: const BoxConstraints(maxHeight: 260),
                   decoration: BoxDecoration(
                     color: const Color(0xFF131C3D),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: const Color(0x47F5C451)),
+                    boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4))],
                   ),
-                  child: ListView.builder(
+                  child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: _placeSuggestions.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0x22FFFFFF)),
                     itemBuilder: (_, idx) {
                       final p = _placeSuggestions[idx];
-                      return ListTile(
-                        dense: true,
-                        title: Text(p.label(l), style: const TextStyle(fontSize: 12.5)),
-                        subtitle: Text('${p.lat.toStringAsFixed(3)}, ${p.lon.toStringAsFixed(3)}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                      final labelText = p.label(l);
+                      // Detect if this is a world (non-local) preset vs. a Sri Lanka entry
+                      final isSriLanka = p.tz == 5.5 && p.lat >= 5.5 && p.lat <= 10.0 && p.lon >= 79.5 && p.lon <= 82.0;
+                      final tzLabel = p.tz >= 0 ? 'UTC+${p.tz}' : 'UTC${p.tz}';
+                      return InkWell(
                         onTap: () {
-                          _placeCtrl.text = p.label(l);
+                          _placeCtrl.text = labelText;
                           _latCtrl.text = p.lat.toStringAsFixed(4);
                           _lonCtrl.text = p.lon.toStringAsFixed(4);
                           _tzCtrl.text = p.tz.toString();
                           setState(() => _placeSuggestions = []);
                         },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                isSriLanka ? Icons.local_hospital_outlined : Icons.location_on_outlined,
+                                size: 15,
+                                color: const Color(0xFFF5C451),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      labelText,
+                                      style: const TextStyle(fontSize: 12.5, color: Color(0xFFE2E8F0)),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${p.lat.toStringAsFixed(4)}, ${p.lon.toStringAsFixed(4)}  ·  $tzLabel',
+                                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -2452,6 +2711,72 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           const SizedBox(height: 2),
           Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFooterLinks(AppLang l) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+      decoration: BoxDecoration(
+        color: const Color(0xCC070B19),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x22F5C451)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '© 2026 Echo Lanka Horascop · v1.0.2',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 18,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              _footerLink(
+                label: l == AppLang.si
+                    ? '🔒 රහස්‍යතා ප්‍රතිපත්තිය'
+                    : l == AppLang.ta
+                        ? '🔒 தனியுரிமைக் கொள்கை'
+                        : '🔒 Privacy Policy',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PrivacyPolicyPage(lang: l)),
+                ),
+              ),
+              _footerLink(
+                label: l == AppLang.si
+                    ? '📜 කොන්දේසි & ගිවිසුම්'
+                    : l == AppLang.ta
+                        ? '📜 விதிமுறைகள்'
+                        : '📜 Terms & Conditions',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => TermsAndConditionsPage(lang: l)),
+                ),
+              ),
+              _footerLink(
+                label: '📧 Contact',
+                onTap: () => PlatformHelper.openUrl('mailto:support@echolanka.app'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footerLink({required String label, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          color: Color(0xFF38BDF8),
+          decoration: TextDecoration.underline,
+          decorationColor: Color(0x6638BDF8),
+        ),
       ),
     );
   }
