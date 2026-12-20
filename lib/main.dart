@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
 import 'astrology_engine.dart';
+import 'community_chat.dart';
 import 'extra_views.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
@@ -32,6 +33,39 @@ class EchoLankaHorascopApp extends StatefulWidget {
 class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
   AppLang _lang = AppLang.si;
   bool _guestMode = false;
+  String _detectedCountry = 'Sri Lanka (LK)';
+
+  @override
+  void initState() {
+    super.initState();
+    _detectCountry();
+  }
+
+  Future<void> _detectCountry() async {
+    try {
+      final resp = await http.get(Uri.parse('https://ipapi.co/json/')).timeout(const Duration(seconds: 4));
+      if (resp.statusCode == 200) {
+        final d = jsonDecode(resp.body) as Map<String, dynamic>;
+        final name = (d['country_name'] as String?) ?? '';
+        final code = (d['country_code'] as String?) ?? '';
+        if (name.isNotEmpty && mounted) {
+          setState(() => _detectedCountry = code.isNotEmpty ? '$name ($code)' : name);
+          return;
+        }
+      }
+    } catch (_) {}
+    try {
+      final resp = await http.get(Uri.parse('https://ipwho.is/')).timeout(const Duration(seconds: 4));
+      if (resp.statusCode == 200) {
+        final d = jsonDecode(resp.body) as Map<String, dynamic>;
+        final name = (d['country'] as String?) ?? '';
+        final code = (d['country_code'] as String?) ?? '';
+        if (name.isNotEmpty && mounted) {
+          setState(() => _detectedCountry = code.isNotEmpty ? '$name ($code)' : name);
+        }
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +87,7 @@ class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
           if (user == null && !_guestMode) {
             return LoginGateScreen(
               lang: _lang,
+              detectedCountry: _detectedCountry,
               onLangChange: (l) => setState(() => _lang = l),
               onGuestContinue: () => setState(() => _guestMode = true),
             );
@@ -60,6 +95,7 @@ class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
           return HoroscopeHomeScreen(
             lang: _lang,
             user: user,
+            detectedCountry: _detectedCountry,
             onLangChange: (l) => setState(() => _lang = l),
             onSignOut: () async {
               await FirebaseAuth.instance.signOut();
@@ -74,12 +110,14 @@ class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
 
 class LoginGateScreen extends StatefulWidget {
   final AppLang lang;
+  final String detectedCountry;
   final ValueChanged<AppLang> onLangChange;
   final VoidCallback onGuestContinue;
 
   const LoginGateScreen({
     super.key,
     required this.lang,
+    required this.detectedCountry,
     required this.onLangChange,
     required this.onGuestContinue,
   });
@@ -305,8 +343,140 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   @override
   Widget build(BuildContext context) {
     final l = widget.lang;
+    final isWide = MediaQuery.of(context).size.width >= 880;
+
+    final leftAuthPanel = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+      decoration: BoxDecoration(
+        color: const Color(0xD1101730),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x47F5C451)),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30)],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(colors: [Color(0xFFF5C451), Color(0xFFD97706)]),
+            ),
+            child: const Center(child: Text('☸', style: TextStyle(fontSize: 36, color: Color(0xFF090D1E)))),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0x2238BDF8),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0x5538BDF8)),
+            ),
+            child: Text(
+              '🌍 ${I18n.t(l, 'detectedCountry')}: ${widget.detectedCountry}',
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF38BDF8), fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            I18n.t(l, 'loginWelcomeTitle'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            I18n.t(l, 'loginWelcomeDesc'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
+          ),
+          const SizedBox(height: 20),
+          if (_error != null) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: const Color(0x33FB7185),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x88FB7185)),
+              ),
+              child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3))),
+            ),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _signingIn ? null : _handleGoogleSignIn,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF1E293B),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: _signingIn
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.login, color: Color(0xFF4285F4)),
+              label: Text(I18n.t(l, 'signInGoogle'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: widget.onGuestContinue,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF94A3B8),
+                side: const BorderSide(color: Color(0x26FFFFFF)),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Text(I18n.t(l, 'continueGuest')),
+            ),
+          ),
+          const SizedBox(height: 18),
+          _RatingSummaryWidget(lang: l),
+        ],
+      ),
+    );
+
+    final rightAstroPanel = Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: const Color(0xD1101730),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x47F5C451)),
+      ),
+      child: Column(
+        children: [
+          _buildAstroClockCard(l),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _showDailyLagnaDialog(l),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0x28F5C451),
+                foregroundColor: const Color(0xFFFDE68A),
+                side: const BorderSide(color: Color(0x88F5C451)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: Text(I18n.t(l, 'dailyLagnaBtn'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _LiveAppStatsRow(lang: l),
+        ],
+      ),
+    );
+
     return Scaffold(
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(-0.5, -0.7),
@@ -314,164 +484,74 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
             colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
           ),
         ),
-        child: Stack(
-          children: [
-            Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, kIsWeb ? 72 : 24, 24, 24),
-                child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
-                decoration: BoxDecoration(
-                  color: const Color(0xD1101730),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0x47F5C451)),
-                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 40)],
-                ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _LangSwitcher(lang: l, onChanged: widget.onLangChange),
-                    const SizedBox(height: 22),
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFF5C451), Color(0xFFD97706)],
-                        ),
-                      ),
-                      child: const Center(
-                        child: Text('☸', style: TextStyle(fontSize: 36, color: Color(0xFF090D1E))),
-                      ),
+                    // Full-page top bar with Language Switcher & Android App Download
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        _LangSwitcher(lang: l, onChanged: widget.onLangChange),
+                        if (kIsWeb)
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              try {
+                                await FirebaseFirestore.instance.collection('stats').doc('app').set(
+                                  {'androidDownloads': FieldValue.increment(1)},
+                                  SetOptions(merge: true),
+                                );
+                              } catch (_) {}
+                              PlatformHelper.openUrl('downloads/echo-lanka-horascop.apk');
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF137333),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                            ),
+                            icon: const Icon(Icons.android, size: 18),
+                            label: Text(
+                              l == AppLang.si
+                                  ? 'Android App බාගන්න'
+                                  : l == AppLang.ta
+                                      ? 'Android App பதிவிறக்க'
+                                      : 'Download Android App',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      I18n.t(l, 'loginWelcomeTitle'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFFDE68A),
+                    const SizedBox(height: 20),
+                    if (isWide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: leftAuthPanel),
+                          const SizedBox(width: 22),
+                          Expanded(child: rightAstroPanel),
+                        ],
+                      )
+                    else
+                      Column(
+                        children: [
+                          leftAuthPanel,
+                          const SizedBox(height: 18),
+                          rightAstroPanel,
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      I18n.t(l, 'loginWelcomeDesc'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
-                    ),
-                    const SizedBox(height: 16),
-                    // Animated Astrological Date, Time, Rahu Kalaya & Subha Hora
-                    _buildAstroClockCard(l),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _showDailyLagnaDialog(l),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0x28F5C451),
-                          foregroundColor: const Color(0xFFFDE68A),
-                          side: const BorderSide(color: Color(0x88F5C451)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.auto_awesome, size: 18),
-                        label: Text(
-                          I18n.t(l, 'dailyLagnaBtn'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    if (_error != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        margin: const EdgeInsets.only(bottom: 14),
-                        decoration: BoxDecoration(
-                          color: const Color(0x33FB7185),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0x88FB7185)),
-                        ),
-                        child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3))),
-                      ),
-                    ],
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _signingIn ? null : _handleGoogleSignIn,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1E293B),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: _signingIn
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.login, color: Color(0xFF4285F4)),
-                        label: Text(
-                          I18n.t(l, 'signInGoogle'),
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: widget.onGuestContinue,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF94A3B8),
-                          side: const BorderSide(color: Color(0x26FFFFFF)),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Text(I18n.t(l, 'continueGuest')),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Divider(color: Color(0x1FFFFFFF)),
-                    const SizedBox(height: 14),
-                    const _RatingSummaryWidget(),
                   ],
                 ),
               ),
             ),
           ),
-        ),
-            if (kIsWeb)
-              Positioned(
-                top: 16,
-                right: 16,
-              child: SafeArea(
-                child: ElevatedButton.icon(
-                  onPressed: () => PlatformHelper.openUrl('downloads/echo-lanka-horascop.apk'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF137333),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                    elevation: 6,
-                  ),
-                  icon: const Icon(Icons.android, size: 18),
-                  label: Text(
-                    l == AppLang.si
-                        ? 'Android App බාගන්න'
-                        : l == AppLang.ta
-                            ? 'Android App பதிவிறக்க'
-                            : 'Download Android App',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -569,6 +649,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
 class HoroscopeHomeScreen extends StatefulWidget {
   final AppLang lang;
   final User? user;
+  final String detectedCountry;
   final ValueChanged<AppLang> onLangChange;
   final VoidCallback onSignOut;
 
@@ -576,6 +657,7 @@ class HoroscopeHomeScreen extends StatefulWidget {
     super.key,
     required this.lang,
     required this.user,
+    required this.detectedCountry,
     required this.onLangChange,
     required this.onSignOut,
   });
@@ -654,11 +736,25 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     _loadShareCounts();
     _restoreLastInput();
     _loadSavedCharts();
+    _registerUserOnline();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && PlatformHelper.getLocalStorage(_ratedKey) != 'true') {
         _showMandatoryRatingPopup();
       }
     });
+  }
+
+  Future<void> _registerUserOnline() async {
+    if (widget.user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.user!.uid).set({
+        'uid': widget.user!.uid,
+        'displayName': widget.user!.displayName ?? widget.user!.email ?? 'User',
+        'country': widget.detectedCountry,
+        'online': true,
+        'lastSeen': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+    } catch (_) {}
   }
 
   void _showMandatoryRatingPopup() {
@@ -840,6 +936,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         tz: tz,
         tzNote: tzNote,
       );
+      try {
+        await FirebaseFirestore.instance.collection('stats').doc('app').set(
+          {'horoscopesGenerated': FieldValue.increment(1)},
+          SetOptions(merge: true),
+        );
+      } catch (_) {}
       if (mounted) setState(() => _chart = res);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -1219,6 +1321,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         return GemstoneView(lang: l);
       case 13:
         return TarotView(lang: l);
+      case 14:
+        return CommunityChatView(
+          lang: l,
+          user: widget.user,
+          detectedCountry: widget.detectedCountry,
+        );
       default:
         if (isWide) {
           return Row(
@@ -1305,6 +1413,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(11, '🎯', 'navLottery'),
         navItem(12, '💎', 'navGemstone'),
         navItem(13, '🃏', 'navTarot'),
+        const Divider(color: Color(0x1FFFFFFF), height: 24),
+        navItem(14, '💬', 'navCommunity'),
       ],
     );
   }
@@ -2581,7 +2691,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 }
 
 class _RatingSummaryWidget extends StatefulWidget {
-  const _RatingSummaryWidget();
+  final AppLang lang;
+  const _RatingSummaryWidget({required this.lang});
 
   @override
   State<_RatingSummaryWidget> createState() => _RatingSummaryWidgetState();
@@ -2589,6 +2700,7 @@ class _RatingSummaryWidget extends StatefulWidget {
 
 class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
   Map<int, int> _counts = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0};
+  List<Map<String, dynamic>> _reviews = [];
 
   @override
   void initState() {
@@ -2598,15 +2710,20 @@ class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
 
   Future<void> _loadRatings() async {
     final counts = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0};
+    final reviews = <Map<String, dynamic>>[];
     bool loadedCloud = false;
     try {
       final snap = await FirebaseFirestore.instance
           .collection('ratings')
+          .orderBy('createdAt', descending: true)
+          .limit(50)
           .get()
           .timeout(const Duration(seconds: 5));
       for (final doc in snap.docs) {
-        final s = (doc.data()['stars'] as num?)?.toInt() ?? 5;
+        final d = doc.data();
+        final s = (d['stars'] as num?)?.toInt() ?? 5;
         if (counts.containsKey(s)) counts[s] = counts[s]! + 1;
+        reviews.add(d);
       }
       loadedCloud = snap.docs.isNotEmpty;
     } catch (_) {}
@@ -2617,20 +2734,91 @@ class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
         if (raw != null) {
           final list = jsonDecode(raw) as List<dynamic>;
           for (final item in list) {
-            final s = ((item as Map)['stars'] as num?)?.toInt() ?? 5;
+            final m = Map<String, dynamic>.from(item as Map);
+            final s = (m['stars'] as num?)?.toInt() ?? 5;
             if (counts.containsKey(s)) counts[s] = counts[s]! + 1;
+            reviews.add(m);
           }
         }
       } catch (_) {}
     }
 
-    if (mounted) setState(() => _counts = counts);
+    if (mounted) {
+      setState(() {
+        _counts = counts;
+        _reviews = reviews;
+      });
+    }
+  }
+
+  void _showReviewsDialog(AppLang l) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101730),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0x47F5C451)),
+        ),
+        title: Text('💬 ${I18n.t(l, 'userReviewsTitle')}',
+            style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 460,
+          height: 380,
+          child: _reviews.isEmpty
+              ? Center(
+                  child: Text(
+                    l == AppLang.si ? 'තවම අදහස් ලියා නැත.' : 'No reviews yet.',
+                    style: const TextStyle(color: Color(0xFF94A3B8)),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: _reviews.length,
+                  itemBuilder: (_, i) {
+                    final r = _reviews[i];
+                    final stars = (r['stars'] as num?)?.toInt() ?? 5;
+                    final comment = '${r['comment'] ?? ''}'.trim();
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0x0DFFFFFF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0x22F5C451)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('${r['userName'] ?? 'User'}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A), fontSize: 13)),
+                              Text('★' * stars, style: const TextStyle(color: Color(0xFFF5C451), fontSize: 13)),
+                            ],
+                          ),
+                          if (comment.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Text(comment, style: const TextStyle(fontSize: 12.8)),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = widget.lang;
     final total = _counts.values.fold<int>(0, (a, b) => a + b);
-    final weighted = _counts.entries.fold<int>(0, (sum, e) => sum + e.key * e.value);
+    final weighted = _counts.entries.fold<int>(0, (acc, e) => acc + e.key * e.value);
     final avg = total > 0 ? (weighted / total) : 0.0;
     final maxCount = _counts.values.fold<int>(1, (a, b) => a > b ? a : b);
 
@@ -2649,86 +2837,169 @@ class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0x1FFFFFFF)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    avg.toStringAsFixed(1),
-                    style: const TextStyle(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white,
-                      height: 1.0,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Row(
-                        children: List.generate(5, (i) {
-                          final starVal = i + 1;
-                          IconData icon;
-                          if (avg >= starVal) {
-                            icon = Icons.star;
-                          } else if (avg >= starVal - 0.5) {
-                            icon = Icons.star_half;
-                          } else {
-                            icon = Icons.star_border;
-                          }
-                          return Icon(icon, size: 14, color: const Color(0xFFF5C451));
-                        }),
+                      Text(
+                        avg.toStringAsFixed(1),
+                        style: const TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white,
+                          height: 1.0,
+                        ),
                       ),
-                      const SizedBox(height: 3),
-                      Row(
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '$total',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          Row(
+                            children: List.generate(5, (i) {
+                              final starVal = i + 1;
+                              IconData icon;
+                              if (avg >= starVal) {
+                                icon = Icons.star;
+                              } else if (avg >= starVal - 0.5) {
+                                icon = Icons.star_half;
+                              } else {
+                                icon = Icons.star_border;
+                              }
+                              return Icon(icon, size: 14, color: const Color(0xFFF5C451));
+                            }),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.person, size: 13, color: Color(0xFF94A3B8)),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Text('$total', style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.person, size: 13, color: Color(0xFF94A3B8)),
+                            ],
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              children: [5, 4, 3, 2, 1].map((star) {
-                final count = _counts[star] ?? 0;
-                final frac = total > 0 ? (count / maxCount) : 0.0;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: frac.clamp(0.04, 1.0),
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: barColors[star],
-                          borderRadius: BorderRadius.circular(2),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: [5, 4, 3, 2, 1].map((star) {
+                    final count = _counts[star] ?? 0;
+                    final frac = total > 0 ? (count / maxCount) : 0.0;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: frac.clamp(0.04, 1.0),
+                          child: Container(
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: barColors[star],
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                );
-              }).toList(),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _showReviewsDialog(l),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFDE68A),
+                side: const BorderSide(color: Color(0x44F5C451)),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+              icon: const Icon(Icons.reviews, size: 16),
+              label: Text(I18n.t(l, 'viewReviewsBtn'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LiveAppStatsRow extends StatefulWidget {
+  final AppLang lang;
+  const _LiveAppStatsRow({required this.lang});
+
+  @override
+  State<_LiveAppStatsRow> createState() => _LiveAppStatsRowState();
+}
+
+class _LiveAppStatsRowState extends State<_LiveAppStatsRow> {
+  int _downloads = 0;
+  int _users = 0;
+  int _charts = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final statDoc = await FirebaseFirestore.instance.collection('stats').doc('app').get().timeout(const Duration(seconds: 5));
+      if (statDoc.exists) {
+        final d = statDoc.data()!;
+        _downloads = (d['androidDownloads'] as num?)?.toInt() ?? 0;
+        _charts = (d['horoscopesGenerated'] as num?)?.toInt() ?? 0;
+      }
+      final usersAgg = await FirebaseFirestore.instance.collection('users').count().get().timeout(const Duration(seconds: 5));
+      _users = usersAgg.count ?? 0;
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.lang;
+    Widget statBox(IconData icon, String label, int val, Color col) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: const Color(0x55070B19),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: col.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              children: [
+                Icon(icon, size: 18, color: col),
+                const SizedBox(height: 4),
+                Text('$val', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: col)),
+                const SizedBox(height: 2),
+                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
+      children: [
+        statBox(Icons.android, I18n.t(l, 'statDownloads'), _downloads, const Color(0xFF34D399)),
+        const SizedBox(width: 8),
+        statBox(Icons.people, I18n.t(l, 'statUsers'), _users, const Color(0xFF38BDF8)),
+        const SizedBox(width: 8),
+        statBox(Icons.auto_awesome, I18n.t(l, 'statCharts'), _charts, const Color(0xFFF5C451)),
+      ],
     );
   }
 }

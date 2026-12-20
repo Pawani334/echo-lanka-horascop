@@ -53,6 +53,16 @@ const List<PlacePreset> sriLankaPlaces = [
   PlacePreset(name: "Kandy, Sri Lanka", nameSi: "මහනුවර, ශ්‍රී ලංකාව", nameTa: "கண்டி, இலங்கை", lat: 7.2906, lon: 80.6337, tz: 5.5),
   PlacePreset(name: "Galle, Sri Lanka", nameSi: "ගාල්ල, ශ්‍රී ලංකාව", nameTa: "காலி, இலங்கை", lat: 6.0535, lon: 80.2210, tz: 5.5),
   PlacePreset(name: "Jaffna, Sri Lanka", nameSi: "යාපනය, ශ්‍රී ලංකාව", nameTa: "யாழ்ப்பாணம், இலங்கை", lat: 9.6615, lon: 80.0255, tz: 5.5),
+  PlacePreset(name: "Sri Dalada Maligawa (Temple of the Tooth, Kandy)", nameSi: "ශ්‍රී දළදා මාලිගාව - මහනුවර", nameTa: "ஸ்ரீ தலதா மாளிகை - கண்டி", lat: 7.2936, lon: 80.6413, tz: 5.5),
+  PlacePreset(name: "Kelaniya Raja Maha Viharaya", nameSi: "කැලණිය රජමහා විහාරය", nameTa: "களனி ரஜமஹா விகாரை", lat: 6.9522, lon: 79.9189, tz: 5.5),
+  PlacePreset(name: "Ruwanwelisaya / Sri Maha Bodhi (Anuradhapura)", nameSi: "රුවන්වැලිසෑය / ශ්‍රී මහා බෝධිය - අනුරාධපුර", nameTa: "ருவன்வெலிசாய / ஸ்ரீ மகா போதி", lat: 8.3499, lon: 80.3964, tz: 5.5),
+  PlacePreset(name: "Kataragama Devalaya / Temple", nameSi: "කතරගම පුදබිම", nameTa: "கதிர்காமம் ஆலயம்", lat: 6.4133, lon: 81.3346, tz: 5.5),
+  PlacePreset(name: "Nallur Kandaswamy Kovil (Jaffna)", nameSi: "නල්ලූර් කන්දසාමි කෝවිල - යාපනය", nameTa: "நல்லூர் கந்தசுவாமி கோவில் - யாழ்ப்பாணம்", lat: 9.6745, lon: 80.0295, tz: 5.5),
+  PlacePreset(name: "Munneswaram Temple / Kovil (Chilaw)", nameSi: "මුන්නේෂ්වරම් කෝවිල - හලාවත", nameTa: "முன்னேஸ்வரம் ஆலயம் - சிலாபம்", lat: 7.5792, lon: 79.8169, tz: 5.5),
+  PlacePreset(name: "St. Anthony's Shrine (Kochchikade, Colombo)", nameSi: "කොච්චිකඩේ සාන්ත අන්තෝනි පල්ලිය - කොළඹ", nameTa: "கொச்சிக்கடை புனித அந்தோனியார் தேவாலயம்", lat: 6.9422, lon: 79.8569, tz: 5.5),
+  PlacePreset(name: "St. Lucia's Cathedral (Kotahena, Colombo)", nameSi: "කොටහේන සාන්ත ලුසියා ආසන දෙව්මැදුර", nameTa: "புனித லூசியா பேராலயம் - கொழும்பு", lat: 6.9478, lon: 79.8639, tz: 5.5),
+  PlacePreset(name: "Basilica of Our Lady of Lanka (Tewatta, Ragama)", nameSi: "තේවත්ත බැසිලිකා දෙව්මැදුර - රාගම", nameTa: "தேவத்தை பசிலிக்கா தேவாலயம் - ராகம", lat: 7.0247, lon: 79.9278, tz: 5.5),
+  PlacePreset(name: "Shrine of Our Lady of Madhu (Mannar)", nameSi: "මඩු මෑණියන්ගේ දෙව්මැදුර - මන්නාරම", nameTa: "மடு மாதா திருத்தலம் - மன்னார்", lat: 8.8547, lon: 80.2036, tz: 5.5),
 ];
 
 class I18n {
@@ -190,6 +200,13 @@ class I18n {
       'statusGood': 'සුබ',
       'statusModerate': 'මධ්‍යම',
       'statusCareful': 'සැලකිලිමත්',
+      'navCommunity': 'ප්‍රජා චැට් (Community)',
+      'viewReviewsBtn': 'පරිශීලක අදහස් බලන්න',
+      'userReviewsTitle': 'පරිශීලක අදහස් සහ තරු අගයන්',
+      'statDownloads': 'Android බාගැනීම්',
+      'statUsers': 'ලියාපදිංචි පරිශීලකයන්',
+      'statCharts': 'සැකසූ කේන්දර',
+      'detectedCountry': 'ඔබේ රට',
     },
     AppLang.en: {
       'appTitle': 'Echo Lanka Horascop',
@@ -320,6 +337,13 @@ class I18n {
       'statusGood': 'Good',
       'statusModerate': 'Moderate',
       'statusCareful': 'Be Careful',
+      'navCommunity': 'Community Chat',
+      'viewReviewsBtn': 'View User Reviews',
+      'userReviewsTitle': 'User Reviews & Ratings',
+      'statDownloads': 'Android Downloads',
+      'statUsers': 'Registered Users',
+      'statCharts': 'Horoscopes Generated',
+      'detectedCountry': 'Your Country',
     },
     AppLang.ta: {
       'appTitle': 'Echo Lanka Horascop',
@@ -450,6 +474,13 @@ class I18n {
       'statusGood': 'நன்று',
       'statusModerate': 'நடுத்தரம்',
       'statusCareful': 'கவனம்',
+      'navCommunity': 'சமூக அரட்டை (Chat)',
+      'viewReviewsBtn': 'பயனர் கருத்துக்களைப் பார்க்க',
+      'userReviewsTitle': 'பயனர் கருத்துக்கள் & மதிப்பீடுகள்',
+      'statDownloads': 'Android பதிவிறக்கங்கள்',
+      'statUsers': 'பதிவு செய்த பயனர்கள்',
+      'statCharts': 'கணிக்கப்பட்ட ஜாதகங்கள்',
+      'detectedCountry': 'உங்கள் நாடு',
     },
   };
 

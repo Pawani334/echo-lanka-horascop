@@ -159,10 +159,10 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
   Widget build(BuildContext context) {
     final l = widget.lang;
     final hint = l == AppLang.si
-        ? 'ලෝකයේ ඕනෑම රෝහලක්, නගරයක් හෝ ගමක් සොයන්න (සිංහල/EN/தமிழ்)...'
+        ? 'ලෝකයේ ඕනෑම රෝහලක්, නගරයක්, ගමක්, පන්සලක්, පල්ලියක්, කෝවිලක් සොයන්න...'
         : l == AppLang.ta
-            ? 'உலகின் எந்த வைத்தியசாலை, நகரம் அல்லது கிராமத்தையும் தேடுங்கள்...'
-            : 'Search any hospital, city, or village worldwide (EN/සිංහල/தமிழ்)...';
+            ? 'உலகின் எந்த வைத்தியசாலை, நகரம், கிராமம், கோவில், தேவாலயம் தேடுங்கள்...'
+            : 'Search any hospital, city, village, temple, church, kovil worldwide...';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
