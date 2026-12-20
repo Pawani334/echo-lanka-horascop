@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 
 class PlatformHelper {
@@ -19,4 +20,8 @@ class PlatformHelper {
   static void printPage() {}
 
   static String getCurrentUrl() => 'https://pawani334.github.io/echo-lanka-horascop/';
+
+  static Future<Map<String, String>?> pickImageFile() async {
+    return {'name': 'kendara_book_scan.jpg', 'dataUrl': ''};
+  }
 }

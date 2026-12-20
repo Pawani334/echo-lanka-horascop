@@ -240,6 +240,10 @@ class I18n {
       'statUsers': 'ලියාපදිංචි පරිශීලකයන්',
       'statCharts': 'සැකසූ කේන්දර',
       'detectedCountry': 'ඔබේ රට',
+      'navScanKendara': 'වේලා කොලය / පොත ස්කෑන් (PRO)',
+      'legalTerms': 'නියමයන් (Terms)',
+      'legalPrivacy': 'පෞද්ගලිකත්වය (Privacy)',
+      'legalRefund': 'ආපසු ගෙවීම (Refund Policy)',
     },
     AppLang.en: {
       'appTitle': 'Echo Lanka Horascop',
@@ -378,6 +382,10 @@ class I18n {
       'statUsers': 'Registered Users',
       'statCharts': 'Horoscopes Generated',
       'detectedCountry': 'Your Country',
+      'navScanKendara': 'Scan Kendara Paper (PRO)',
+      'legalTerms': 'Terms & Conditions',
+      'legalPrivacy': 'Privacy Policy',
+      'legalRefund': 'Return / Refund Policy',
     },
     AppLang.ta: {
       'appTitle': 'Echo Lanka Horascop',
@@ -516,6 +524,10 @@ class I18n {
       'statUsers': 'பதிவு செய்த பயனர்கள்',
       'statCharts': 'கணிக்கப்பட்ட ஜாதகங்கள்',
       'detectedCountry': 'உங்கள் நாடு',
+      'navScanKendara': 'ஜாதக ஏடு ஸ்கேன் (PRO)',
+      'legalTerms': 'விதிமுறைகள் (Terms)',
+      'legalPrivacy': 'தனியுரிமை (Privacy)',
+      'legalRefund': 'பணம் திரும்பப் பெறுதல்',
     },
   };
 

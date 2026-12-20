@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 class PlatformHelper {
@@ -33,5 +35,31 @@ class PlatformHelper {
     } catch (_) {
       return 'https://pawani334.github.io/echo-lanka-horascop/';
     }
+  }
+
+  static Future<Map<String, String>?> pickImageFile() async {
+    final completer = Completer<Map<String, String>?>();
+    final input = web.HTMLInputElement()
+      ..type = 'file'
+      ..accept = 'image/*';
+    input.onChange.listen((_) {
+      final files = input.files;
+      if (files == null || files.length == 0) {
+        if (!completer.isCompleted) completer.complete(null);
+        return;
+      }
+      final file = files.item(0)!;
+      final reader = web.FileReader();
+      reader.onLoadEnd.listen((_) {
+        final res = reader.result;
+        final dataUrl = res != null ? (res as JSString).toDart : '';
+        if (!completer.isCompleted) {
+          completer.complete({'name': file.name, 'dataUrl': dataUrl});
+        }
+      });
+      reader.readAsDataURL(file);
+    });
+    input.click();
+    return completer.future;
   }
 }

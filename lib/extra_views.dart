@@ -949,7 +949,8 @@ class PalmistryView extends StatelessWidget {
 
 class AstrologerChatDialog extends StatefulWidget {
   final AppLang lang;
-  const AstrologerChatDialog({super.key, required this.lang});
+  final HoroscopeResult? currentChart;
+  const AstrologerChatDialog({super.key, required this.lang, this.currentChart});
 
   @override
   State<AstrologerChatDialog> createState() => _AstrologerChatDialogState();
@@ -966,40 +967,148 @@ class _AstrologerChatDialogState extends State<AstrologerChatDialog> {
     _msgs.add({
       'role': 'bot',
       'text': l == AppLang.si
-          ? 'ආයුබෝවන්! මම Echo Lanka AI ජ්‍යෝතිෂ්‍ය උපදේශක. කේන්දර, පොරොන්දම්, රාහු කාලය, සුභ නැකැත් හෝ මැණික් ගැන ඕනෑම ප්‍රශ්නයක් අසන්න.'
+          ? 'ආයුබෝවන්! මම Echo Lanka AI ජ්‍යෝතිෂ්‍ය උපදේශක. කේන්දර, ලග්න, පොරොන්දම්, රැකියා, විවාහ, සෞඛ්‍ය, ඒරාෂ්ටක, රාහු කාලය, සුභ නැකැත් හෝ මැණික් ගැන ඕනෑම ප්‍රශ්නයක් අසන්න.'
           : l == AppLang.ta
-              ? 'வணக்கம்! ஜாதகம், திருமணப் பொருத்தம், ராகு காலம் அல்லது சுப நேரம் பற்றி கேளுங்கள்.'
-              : 'Ayubowan! Ask me anything about Kendara, Porondam, Rahu Kalaya, Subha Nakath, or Gemstones.',
+              ? 'வணக்கம்! ஜாதகம், லக்னம், திருமணப் பொருத்தம், தொழில், ராகு காலம் அல்லது சுப நேரம் பற்றி கேளுங்கள்.'
+              : 'Ayubowan! Ask me anything about your Kendara, Lagna, Career, Marriage, Saturn/Erashtaka, Rahu Kalaya, Subha Nakath, or Gemstones.',
     });
+  }
+
+  String _generateSmartReply(String q, AppLang l) {
+    final ql = q.toLowerCase();
+    final now = DateTime.now();
+    final daily = AstrologyEngine.getDailyAstroSummary(now);
+    final nak = I18n.nakshatras[daily.nakIdx][l.name]!;
+    final c = widget.currentChart;
+
+    // 1. Check if user asked about a specific Rashi / Lagna
+    const rashiKeywords = [
+      ['mesha', 'aries', 'මේෂ', 'மேஷம்'],
+      ['vrishabha', 'taurus', 'වෘෂභ', 'ரிஷபம்'],
+      ['mithuna', 'gemini', 'මිථුන', 'மிதுனம்'],
+      ['kataka', 'cancer', 'කටක', 'கடகம்'],
+      ['simha', 'leo', 'සිංහ', 'சிம்மம்'],
+      ['kanya', 'virgo', 'කන්‍යා', 'කන්යා', 'கன்னி'],
+      ['tula', 'libra', 'තුලා', 'துலாம்'],
+      ['vrishchika', 'scorpio', 'වෘශ්චික', 'விருச்சிகம்'],
+      ['dhanu', 'sagittarius', 'ධනු', 'தனுசு'],
+      ['makara', 'capricorn', 'මකර', 'மகரம்'],
+      ['kumbha', 'aquarius', 'කුම්භ', 'கும்பம்'],
+      ['meena', 'pisces', 'මීන', 'மீனம்'],
+    ];
+    for (var i = 0; i < 12; i++) {
+      if (rashiKeywords[i].any((k) => ql.contains(k))) {
+        final preds = AstrologyEngine.getDailyLagnaPredictions(now);
+        final p = preds[i];
+        final r = I18n.rashis[i];
+        final gem = l == AppLang.si ? r['gemSi']! : l == AppLang.ta ? r['gemTa']! : r['gemEn']!;
+        return l == AppLang.si
+            ? '♈ ${r['si']} ලග්නය සඳහා අද පලාපල:\n${p.summary[l]}\n💼 ${p.careerFinance[l]}\n💎 සුබ මැණික: $gem | 🎨 වර්ණය: ${p.luckyColor[l]} | 🔢 අංකය: ${p.luckyNumber}'
+            : l == AppLang.ta
+                ? '♈ ${r['ta']} இன்றைய பலன்:\n${p.summary[l]}\n💼 ${p.careerFinance[l]}\n💎 ரத்தினம்: $gem'
+                : '♈ ${r['en']} Today:\n${p.summary[l]}\n💼 ${p.careerFinance[l]}\n💎 Lucky Gem: $gem | 🎨 ${p.luckyColor[l]} | 🔢 ${p.luckyNumber}';
+      }
+    }
+
+    // 2. Marriage / Kuja Dosha / Porondam
+    if (ql.contains('marri') || ql.contains('විවාහ') || ql.contains('කුජ') || ql.contains('kuja') || ql.contains('porondam') || ql.contains('පොරොන්ද') || ql.contains('திருமண') || ql.contains('ප්‍රේම') || ql.contains('love')) {
+      if (c != null) {
+        final ven = c.planets['Venus']!;
+        return l == AppLang.si
+            ? '💑 ඔබේ කේන්දරය අනුව (${c.name}): ශුක්‍ර ${ven.house} වන භාවයේ සිටින අතර, කුජ ${c.marsHouse} වන භාවයේ පිහිටයි (${c.kujaDosha ? "කුජ දෝෂය පවතී - අඟහරුවාදා රතු මල් පූජා සහ පොරොන්දම් පරීක්ෂාව සුදුසුයි" : "කුජ දෝෂය නොමැත - සාමකාමී යුග දිවියක් හිමිවේ"}).'
+            : '💑 Based on your chart (${c.name}): Venus is in House ${ven.house} and Mars in House ${c.marsHouse} (${c.kujaDosha ? "Kuja Dosha present - compatibility matching advised" : "No Kuja Dosha - harmonious marriage prospects"}).';
+      }
+      return l == AppLang.si
+          ? '💑 විවාහය සහ පොරොන්දම් පරීක්ෂාව සඳහා වම් පස මෙනුවෙන් "පොරොන්දම්" තෝරා දෙදෙනාගේ උපන් විස්තර ඇතුළත් කරන්න. 36න් ලකුණු සහ කුජ දෝෂය ක්ෂණිකව පෙන්වයි.'
+          : '💑 Open "Marriage Porondam" from the left menu to check 36-point Ashtakoota & Kuja Dosha compatibility for both partners.';
+    }
+
+    // 3. Career / Job / Money / Wealth
+    if (ql.contains('job') || ql.contains('career') || ql.contains('work') || ql.contains('money') || ql.contains('wealth') || ql.contains('රැකියා') || ql.contains('ධන') || ql.contains('මුදල්') || ql.contains('ව්‍යාපාර') || ql.contains('தொழில்')) {
+      if (c != null) {
+        final jup = c.planets['Jupiter']!;
+        final sat = c.planets['Saturn']!;
+        return l == AppLang.si
+            ? '💼 ඔබේ කේන්දරයේ ගුරු ${jup.house} වන භාවයේත් ශනි ${sat.house} වන භාවයේත් සිටී. වර්තමාන ${I18n.planetName(l, c.currentMaha.planet)} මහා දශාව තුළ කළමනාකරණය, තාක්ෂණය, ව්‍යාපාර හෝ වෘත්තීය අංශවලින් ස්ථාවර දියුණුවක් ලැබේ.'
+            : '💼 In your chart, Jupiter is in House ${jup.house} and Saturn in House ${sat.house}. Under your current ${I18n.planetName(l, c.currentMaha.planet)} Dasha, steady planning brings strong career & financial growth.';
+      }
+      return l == AppLang.si
+          ? '💼 රැකියාව හා ධනය පිළිබඳ නිවැරදි විග්‍රහය සඳහා "කේන්දර බැලීම" තුළ ඔබේ උපන් විස්තර ඇතුළත් කරන්න — 10 වන කර්මස්ථානය සහ ගුරු/ශනි බලය අනුව සම්පූර්ණ විස්තරය ලැබේ.'
+          : '💼 Enter your birth details in "Birth Chart" to inspect your 10th house of career, Jupiter, Saturn, and Dasha timing.';
+    }
+
+    // 4. Saturn / Erashtaka / Apala / Dosha / Remedies
+    if (ql.contains('saturn') || ql.contains('shani') || ql.contains('erashtaka') || ql.contains('apala') || ql.contains('dosha') || ql.contains('ශනි') || ql.contains('සෙනසුරු') || ql.contains('ඒරාෂ්ටක') || ql.contains('අපල') || ql.contains('දෝෂ') || ql.contains('පිළියම්') || ql.contains('சனி')) {
+      return l == AppLang.si
+          ? '🪐 ශනි ඒරාෂ්ටක සහ ග්‍රහ අපල සඳහා: සෙනසුරාදා දිනවල නුග/බෝධියක් වටා තල තෙල් පහන් දල්වන්න, දුගී අයට ආහාර දන් දෙන්න, සහ කරණීය මෙත්ත සූත්‍රය ශ්‍රවණය කරන්න. ඔබේ කේන්දරයේ සම්පූර්ණ පිළියම් "කේන්දර බැලීම" යටතේ බලාගත හැකිය.'
+          : '🪐 For Saturn / Erashtaka & planetary Doshas: light sesame-oil lamps on Saturdays, donate food to the needy, and check your personalized remedies card in "Birth Chart" or "Scan Kendara Paper (PRO)".';
+    }
+
+    // 5. Health / Education / Foreign Travel
+    if (ql.contains('health') || ql.contains('sick') || ql.contains('සෞඛ්‍ය') || ql.contains('ලෙඩ') || ql.contains('ஆரோக்கிய')) {
+      return l == AppLang.si
+          ? '🩺 සෞඛ්‍යය රැකගැනීමට: ලග්නාධිපති සහ 6 වන භාවය බලවත් කිරීම වැදගත්ය. ප්‍රමාණවත් ජලය, නිසි නින්ද සහ උදෑසන සූර්ය නමස්කාරය/ඇවිදීම ඉතා ගුණදායක වේ.'
+          : '🩺 For health vitality: keep a balanced sleep & hydration routine, and strengthen your Lagna Lord through daily morning mindfulness.';
+    }
+    if (ql.contains('study') || ql.contains('exam') || ql.contains('edu') || ql.contains('අධ්‍යාපන') || ql.contains('විභාග') || ql.contains('கல்வி')) {
+      return l == AppLang.si
+          ? '📚 අධ්‍යාපන හා විභාග ජය සඳහා: බුධ ග්‍රහයාගේ දිනය වන බදාදා දිනවල සරස්වතී/මෛත්‍රී භාවනාවෙන් පසු පාඩම් කටයුතු අරඹන්න. අද සුභ හෝරාව (${daily.subhaHoras.first}) පාඩම් කිරීමට ඉතා සුබයි.'
+          : '📚 For education & exams: Mercury rules Wednesdays and intellect. Study during Subha Hora (${daily.subhaHoras.first}) for maximum focus.';
+    }
+    if (ql.contains('foreign') || ql.contains('visa') || ql.contains('travel') || ql.contains('abroad') || ql.contains('විදේශ') || ql.contains('රට') || ql.contains('வெளிநா')) {
+      return l == AppLang.si
+          ? '✈️ විදේශ ගමන් (9 හා 12 භාව / රාහු): කේන්දරයේ 9, 12 භාවාධිපතින් හෝ රාහු බලවත් නම් විදේශ ගමන් සාර්ථක වේ. වීසා හා ගමන් සඳහා සුබ දිනයක් "සුබ නැකැත්" මගින් සොයාගන්න.'
+          : '✈️ Foreign travel depends on your 9th & 12th houses and Rahu transit. Use "Subha Nakath" -> Vehicle/Travel to pick the best date for visa/travel.';
+    }
+
+    // 6. Gems / Lottery / Numerology / Rahu Kalaya / Nakath / Dasha
+    if (ql.contains('gem') || ql.contains('stone') || ql.contains('මැණි') || ql.contains('රත්න') || ql.contains('ரத்தின')) {
+      if (c != null) {
+        final lr = I18n.rashis[c.lagna.rashiIdx];
+        return l == AppLang.si
+            ? '💎 ඔබේ ${lr['si']} ලග්නයට සුබ මැණික "${lr['gemSi']}" වන අතර සුබ වර්ණ "${lr['colSi']}" වේ.'
+            : '💎 For your ${lr['en']} Lagna, your lucky gemstone is ${lr['gemEn']} and lucky colors are ${lr['colEn']}.';
+      }
+      return l == AppLang.si
+          ? '💎 ඔබේ ලග්නයට ගැළපෙන සුබ මැණික බැලීමට වම් පස මෙනුවෙන් "ඔබට සුභ මැණික් ගල" තෝරන්න.'
+          : '💎 Select "Lucky Gemstone" in the sidebar to find the ideal gemstone for your Lagna.';
+    }
+    if (ql.contains('lottery') || ql.contains('luck') || ql.contains('number') || ql.contains('ලොතරැ') || ql.contains('වාසනා') || ql.contains('අංක')) {
+      return l == AppLang.si
+          ? '🎯 අද ඔබේ වාසනාවන්ත ලොතරැයි අංක සහ දවසේ වාසනා ප්‍රතිශතය බැලීමට වම් පස මෙනුවෙන් "සුභ ලොතරැයි අංක" හෝ "අද වාසනාව" තෝරන්න.'
+          : '🎯 Check "Lucky Lottery Numbers" or "Today\'s Luck" in the sidebar for today\'s personalized numbers.';
+    }
+    if (ql.contains('rahu') || ql.contains('රාහු') || ql.contains('ராகு')) {
+      return l == AppLang.si
+          ? '⚠ අද දින රාහු කාලය ${daily.rahuKalaya} වේ. මෙම කාලය තුළ නව සුබ කටයුතු ආරම්භ කිරීමෙන් වළකින්න.'
+          : "⚠ Today's Rahu Kalaya is ${daily.rahuKalaya}. Avoid starting new auspicious tasks during this window.";
+    }
+    if (ql.contains('nakath') || ql.contains('නැක') || ql.contains('මුහුර්ත') || ql.contains('muhur')) {
+      return l == AppLang.si
+          ? '⭐ අද නැකැත "$nak" (${daily.tithi}) වේ. නිවසක් තැනීම, විවාහ හෝ ව්‍යාපාර සඳහා සුබ වේලාවන් සෙවීමට "සුබ නැකැත්" තෝරන්න.'
+          : '⭐ Today Nakshatra is $nak (${daily.tithi}). Open "Subha Nakath" in the sidebar for personalized auspicious times.';
+    }
+    if (ql.contains('dasha') || ql.contains('දශා') || ql.contains('தசை')) {
+      if (c != null) {
+        return l == AppLang.si
+            ? '⏳ ඔබ දැනට ගත කරන්නේ ${I18n.planetName(l, c.currentMaha.planet)} මහා දශාව තුළ ${I18n.planetName(l, c.currentAntar.planet)} අතුරු දශාවයි.'
+            : '⏳ You are currently in ${I18n.planetName(l, c.currentMaha.planet)} Maha Dasha / ${I18n.planetName(l, c.currentAntar.planet)} Antardasha.';
+      }
+    }
+
+    // 7. Tailored response referencing the user's actual question
+    return l == AppLang.si
+        ? 'ඔබේ ප්‍රශ්නය ("$q") සම්බන්ධව අද ජ්‍යෝතිෂ්‍ය තත්ත්වය:\n• අද නැකැත: $nak (${daily.tithi})\n• රාහු කාලය: ${daily.rahuKalaya}\n• සුභ හෝරාව: ${daily.subhaHoras.first}\n\nනිවැරදි පුද්ගලික පිළිතුරක් සඳහා කේන්දරය, පොරොන්දම්, රැකියා, විවාහ, මැණික් හෝ ඔබේ ලග්නය (උදා: "මේෂ", "විවාහය", "රැකියාව") සඳහන් කර අසන්න!'
+        : l == AppLang.ta
+            ? 'உங்கள் கேள்வி ("$q") தொடர்பான இன்றைய நிலை:\n• நட்சத்திரம்: $nak (${daily.tithi})\n• ராகு காலம்: ${daily.rahuKalaya}\n• சுப ஹோரை: ${daily.subhaHoras.first}\n\nலக்னம், திருமணம், தொழில் அல்லது ரத்தினம் பற்றி நேரடியாகக் கேளுங்கள்!'
+            : 'Regarding "$q", today\'s alignment:\n• Nakshatra: $nak (${daily.tithi})\n• Rahu Kalaya: ${daily.rahuKalaya}\n• Subha Hora: ${daily.subhaHoras.first}\n\nAsk specifically about your Lagna (e.g. Aries, Leo), Marriage, Career, Saturn/Erashtaka, Health, Education, Foreign Travel, or Gemstones!';
   }
 
   void _send() {
     final q = _ctrl.text.trim();
     if (q.isEmpty) return;
     _ctrl.clear();
-    final ql = q.toLowerCase();
-    final l = widget.lang;
-    final daily = AstrologyEngine.getDailyAstroSummary(DateTime.now());
-    final nak = I18n.nakshatras[daily.nakIdx][l.name]!;
-
-    String reply;
-    if (ql.contains('rahu') || ql.contains('රාහු') || ql.contains('ராகு')) {
-      reply = l == AppLang.si
-          ? 'අද දින රාහු කාලය ${daily.rahuKalaya} වේ. මෙම කාලය තුළ නව සුබ කටයුතු ආරම්භ කිරීමෙන් වළකින්න.'
-          : "Today's Rahu Kalaya is ${daily.rahuKalaya}. Avoid starting new auspicious tasks during this window.";
-    } else if (ql.contains('nakath') || ql.contains('නැක') || ql.contains('මුහුර්ත') || ql.contains('muhur')) {
-      reply = l == AppLang.si
-          ? 'අද නැකැත "$nak" (${daily.tithi}) වේ. ඔබේ ජන්ම දිනයට ගැළපෙන සුබ වේලාවන් සෙවීමට වම් පස මෙනුවෙන් "සුබ නැකැත්" තෝරන්න.'
-          : 'Today Nakshatra is $nak (${daily.tithi}). Open "Subha Nakath" from the left menu for personalized auspicious times.';
-    } else if (ql.contains('porondam') || ql.contains('පොරොන්ද') || ql.contains('marri') || ql.contains('විවාහ')) {
-      reply = l == AppLang.si
-          ? 'විවාහ පොරොන්දම් 36න් ගැළපීම සහ කුජ දෝෂය පරීක්ෂා කිරීමට වම් පස මෙනුවෙන් "පොරොන්දම්" තෝරන්න.'
-          : 'Select "Marriage Porondam" in the sidebar to check 36-point Ashtakoota & Kuja Dosha compatibility.';
-    } else {
-      reply = l == AppLang.si
-          ? 'අද නැකැත: $nak · රාහු කාලය: ${daily.rahuKalaya} · සුභ හෝරාව: ${daily.subhaHoras.first}. සම්පූර්ණ විස්තර සඳහා වම් පස මෙනුවේ ඇති "කේන්දර බැලීම" හෝ "තත්කාල කේන්දරය" භාවිතා කරන්න.'
-          : 'Today: $nak Nakshatra · Rahu Kalaya: ${daily.rahuKalaya} · Subha Hora: ${daily.subhaHoras.first}. Use the sidebar tools for detailed charts!';
-    }
+    final reply = _generateSmartReply(q, widget.lang);
 
     setState(() {
       _msgs.add({'role': 'user', 'text': q});

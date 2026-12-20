@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.0.4",
+  "versionCode": 6,
+  "versionName": "1.0.5",
   "apkUrl": "https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk",
-  "notesSi": "Google Login සමඟ Facebook Login පහසුකමද අලුතින් එක් කර ඇත!",
-  "notesEn": "Added Facebook Login alongside Google Sign-In!",
-  "notesTa": "Google உள்நுழைவுடன் Facebook உள்நுழைவும் சேர்க்கப்பட்டது!"
+  "notesSi": "Chat Notification, PRO වේලා කොල/කේන්දර පොත් ස්කෑනරය, Smart ජ්‍යෝතිෂ්‍යවේදී Chat, සහ Legal Policies ඇතුළත්!",
+  "notesEn": "Includes Chat Notifications, PRO Kendara Paper/Book Scanner, Smart Astrologer Chat & Legal Policies!",
+  "notesTa": "அரட்டை அறிவிப்புகள், PRO ஜாதக ஸ்கேனர், Smart ஜோதிடர் அரட்டை & சட்ட விதிகள்!"
 }

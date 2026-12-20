@@ -17,6 +17,7 @@ import 'i18n.dart';
 import 'kendara_chart.dart';
 import 'place_search.dart';
 import 'platform_helper.dart';
+import 'pro_scan_and_legal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -139,7 +140,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 5;
+  static const int _currentAppVersionCode = 6;
 
   @override
   void initState() {
@@ -162,7 +163,9 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
 
   Future<void> _checkAppUpdate() async {
     try {
-      final uri = Uri.parse('https://pawani334.github.io/echo-lanka-horascop/version.json');
+      final uri = Uri.parse(
+        'https://pawani334.github.io/echo-lanka-horascop/version.json?t=${DateTime.now().millisecondsSinceEpoch}',
+      );
       final resp = await http.get(uri).timeout(const Duration(seconds: 6));
       if (resp.statusCode != 200 || !mounted) return;
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -609,6 +612,8 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                           rightAstroPanel,
                         ],
                       ),
+                    const SizedBox(height: 22),
+                    _LegalLinksRow(lang: l),
                   ],
                 ),
               ),
@@ -794,6 +799,10 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   int _bottomAdIdx = 1;
   int _sideAdIdx = 2;
 
+  int _unreadChatCount = 0;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _chatNotifSub;
+  int _lastChatNotifMs = DateTime.now().millisecondsSinceEpoch;
+
   @override
   void initState() {
     super.initState();
@@ -801,9 +810,111 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     _restoreLastInput();
     _loadSavedCharts();
     _registerUserOnline();
+    _listenForChatNotifications();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && PlatformHelper.getLocalStorage(_ratedKey) != 'true') {
         _showMandatoryRatingPopup();
+      }
+      if (!kIsWeb && mounted) {
+        _checkHomeAppUpdate();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _chatNotifSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkHomeAppUpdate() async {
+    try {
+      final uri = Uri.parse(
+        'https://pawani334.github.io/echo-lanka-horascop/version.json?t=${DateTime.now().millisecondsSinceEpoch}',
+      );
+      final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200 || !mounted) return;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final remoteCode = (data['versionCode'] as num?)?.toInt() ?? 0;
+      if (remoteCode > _LoginGateScreenState._currentAppVersionCode && mounted) {
+        final l = widget.lang;
+        final apkUrl = (data['apkUrl'] as String?) ??
+            'https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk';
+        final notes = l == AppLang.si
+            ? (data['notesSi'] as String? ?? '')
+            : l == AppLang.ta
+                ? (data['notesTa'] as String? ?? '')
+                : (data['notesEn'] as String? ?? '');
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF101730),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFFF5C451)),
+            ),
+            title: Text(
+              l == AppLang.si
+                  ? '🚀 නව යාවත්කාලීනයක් (Update) ඇත!'
+                  : l == AppLang.ta
+                      ? '🚀 புதிய பதிப்பு தயார்!'
+                      : '🚀 New App Update Available!',
+              style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            content: Text('$notes\n\nVersion: ${data['versionName'] ?? ''}', style: const TextStyle(fontSize: 13.5)),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  PlatformHelper.openUrl(apkUrl);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF137333), foregroundColor: Colors.white),
+                icon: const Icon(Icons.download, size: 17),
+                label: Text(l == AppLang.si ? 'නව අනුවාදය බාගන්න' : 'Download Update'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  void _listenForChatNotifications() {
+    _chatNotifSub = FirebaseFirestore.instance
+        .collection('public_chat')
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .snapshots()
+        .listen((snap) {
+      if (snap.docs.isEmpty || !mounted) return;
+      final d = snap.docs.first.data();
+      final ts = (d['createdAt'] as num?)?.toInt() ?? 0;
+      final uid = d['uid'] as String?;
+      if (ts > _lastChatNotifMs && uid != widget.user?.uid) {
+        _lastChatNotifMs = ts;
+        if (_activeTab != 14) {
+          setState(() => _unreadChatCount++);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFF131C3D),
+              content: Text(
+                '💬 ${d['senderName'] ?? 'User'}: ${d['text'] ?? ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFFDE68A)),
+              ),
+              action: SnackBarAction(
+                label: widget.lang == AppLang.si ? 'බලන්න' : 'View',
+                textColor: const Color(0xFF38BDF8),
+                onPressed: () => setState(() {
+                  _activeTab = 14;
+                  _unreadChatCount = 0;
+                }),
+              ),
+            ),
+          );
+        }
       }
     });
   }
@@ -1291,6 +1402,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                             _buildActiveSection(l, isWide),
                             const SizedBox(height: 12),
                             _buildRatingCard(l),
+                            const SizedBox(height: 12),
+                            _LegalLinksRow(lang: l),
                           ],
                         ),
                       ),
@@ -1338,7 +1451,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               onPressed: () {
                 showDialog(
                   context: context,
-                  builder: (_) => AstrologerChatDialog(lang: l),
+                  builder: (_) => AstrologerChatDialog(lang: l, currentChart: _chart),
                 );
               },
               icon: const Text('🧙', style: TextStyle(fontSize: 18)),
@@ -1387,6 +1500,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           user: widget.user,
           detectedCountry: widget.detectedCountry,
         );
+      case 15:
+        return ScanKendaraProView(lang: l);
       default:
         if (isWide) {
           return Row(
@@ -1409,11 +1524,14 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Widget _buildNavSidebar(AppLang l, {bool isDrawer = false}) {
-    Widget navItem(int idx, String emoji, String labelKey) {
+    Widget navItem(int idx, String emoji, String labelKey, {int badge = 0}) {
       final active = _activeTab == idx;
       return InkWell(
         onTap: () {
-          setState(() => _activeTab = idx);
+          setState(() {
+            _activeTab = idx;
+            if (idx == 14) _unreadChatCount = 0;
+          });
           if (idx == 1 && _porondam == null) _checkPorondam();
           if (isDrawer) Navigator.of(context).pop();
         },
@@ -1439,6 +1557,15 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   ),
                 ),
               ),
+              if (badge > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFB7185),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('$badge', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                ),
             ],
           ),
         ),
@@ -1454,6 +1581,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFF5C451))),
         ),
         navItem(0, '📜', 'navKendara'),
+        navItem(15, '📷', 'navScanKendara'),
         navItem(3, '🕒', 'navThathkala'),
         navItem(4, '📆', 'navPanchanga'),
         navItem(5, '🌍', 'navGochara'),
@@ -1474,7 +1602,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(12, '💎', 'navGemstone'),
         navItem(13, '🃏', 'navTarot'),
         const Divider(color: Color(0x1FFFFFFF), height: 24),
-        navItem(14, '💬', 'navCommunity'),
+        navItem(14, '💬', 'navCommunity', badge: _unreadChatCount),
       ],
     );
   }
@@ -3345,6 +3473,34 @@ class _LiveAppStatsRowState extends State<_LiveAppStatsRow> {
         statBox(Icons.people, I18n.t(l, 'statUsers'), _users, const Color(0xFF38BDF8)),
         const SizedBox(width: 8),
         statBox(Icons.auto_awesome, I18n.t(l, 'statCharts'), _charts, const Color(0xFFF5C451)),
+      ],
+    );
+  }
+}
+
+class _LegalLinksRow extends StatelessWidget {
+  final AppLang lang;
+  const _LegalLinksRow({required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        TextButton(
+          onPressed: () => showLegalPolicyDialog(context, lang, 'terms'),
+          child: Text(I18n.t(lang, 'legalTerms'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        ),
+        TextButton(
+          onPressed: () => showLegalPolicyDialog(context, lang, 'privacy'),
+          child: Text(I18n.t(lang, 'legalPrivacy'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        ),
+        TextButton(
+          onPressed: () => showLegalPolicyDialog(context, lang, 'refund'),
+          child: Text(I18n.t(lang, 'legalRefund'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        ),
       ],
     );
   }
