@@ -139,7 +139,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 4;
+  static const int _currentAppVersionCode = 5;
 
   @override
   void initState() {
@@ -255,6 +255,27 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
         }
         final credential = GoogleAuthProvider.credential(idToken: idToken);
         await FirebaseAuth.instance.signInWithCredential(credential);
+      }
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _signingIn = false);
+    }
+  }
+
+  Future<void> _handleFacebookSignIn() async {
+    setState(() {
+      _signingIn = true;
+      _error = null;
+    });
+    try {
+      final fbProvider = FacebookAuthProvider();
+      fbProvider.addScope('email');
+      fbProvider.addScope('public_profile');
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(fbProvider);
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(fbProvider);
       }
     } catch (e) {
       setState(() => _error = e.toString());
@@ -436,6 +457,28 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.login, color: Color(0xFF4285F4)),
               label: Text(I18n.t(l, 'signInGoogle'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _signingIn ? null : _handleFacebookSignIn,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1877F2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: _signingIn
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.facebook, color: Colors.white),
+              label: Text(I18n.t(l, 'signInFacebook'),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ),
           ),
