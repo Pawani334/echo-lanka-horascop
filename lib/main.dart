@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
@@ -98,6 +99,11 @@ class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
             detectedCountry: _detectedCountry,
             onLangChange: (l) => setState(() => _lang = l),
             onSignOut: () async {
+              if (!kIsWeb) {
+                try {
+                  await GoogleSignIn.instance.signOut();
+                } catch (_) {}
+              }
               await FirebaseAuth.instance.signOut();
               setState(() => _guestMode = false);
             },
@@ -133,7 +139,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 2;
+  static const int _currentAppVersionCode = 3;
 
   @override
   void initState() {
@@ -235,7 +241,14 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       if (kIsWeb) {
         await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
       } else {
-        await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+        await GoogleSignIn.instance.initialize();
+        final account = await GoogleSignIn.instance.authenticate();
+        final idToken = account.authentication.idToken;
+        if (idToken == null || idToken.isEmpty) {
+          throw Exception('Could not retrieve Google ID token. Check SHA-1 in Firebase Console.');
+        }
+        final credential = GoogleAuthProvider.credential(idToken: idToken);
+        await FirebaseAuth.instance.signInWithCredential(credential);
       }
     } catch (e) {
       setState(() => _error = e.toString());
