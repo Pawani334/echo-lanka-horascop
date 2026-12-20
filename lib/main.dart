@@ -139,7 +139,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 3;
+  static const int _currentAppVersionCode = 4;
 
   @override
   void initState() {
@@ -241,7 +241,13 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       if (kIsWeb) {
         await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
       } else {
-        await GoogleSignIn.instance.initialize();
+        final webClientId = DefaultFirebaseOptions.googleWebClientId;
+        if (webClientId.isEmpty) {
+          throw Exception(
+            'Android Google Login needs Web Client ID. Add GOOGLE_WEB_CLIENT_ID in Firebase/GitHub Secrets or lib/firebase_options.dart (Firebase Console -> Authentication -> Sign-in method -> Google -> Web SDK configuration -> Web client ID).',
+          );
+        }
+        await GoogleSignIn.instance.initialize(serverClientId: webClientId);
         final account = await GoogleSignIn.instance.authenticate();
         final idToken = account.authentication.idToken;
         if (idToken == null || idToken.isEmpty) {
@@ -733,6 +739,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   int get _totalShares => _waShares + _fbShares + _ttShares + _xShares + _igShares;
   bool get _pdfUnlocked => _waShares >= 4 && _fbShares >= 3 && _ttShares >= 3 && _totalShares >= 10;
+  bool _remediesUnlocked = false;
+  double _selectedTz = 5.5;
 
   String get _storageKey => 'echo_lanka_saved_${widget.user?.uid ?? "guest"}';
   String get _lastInputKey => 'echo_lanka_last_${widget.user?.uid ?? "guest"}';
@@ -880,6 +888,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
   void _loadShareCounts() {
     try {
+      final rem = PlatformHelper.getLocalStorage('echo_lanka_remedies_fb_unlocked');
+      if (rem == 'true') _remediesUnlocked = true;
       final raw = PlatformHelper.getLocalStorage('echo_lanka_shares');
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
@@ -914,15 +924,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     try {
       final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9271;
       final lon = double.tryParse(_lonCtrl.text.trim()) ?? 79.8612;
-      double tz = double.tryParse(_tzCtrl.text.trim()) ?? 5.5;
-      String tzNote = 'UTC +$tz';
-
-      if (AstrologyEngine.isSriLankaCoord(lat, lon)) {
-        final hist = AstrologyEngine.getSriLankaHistoricalTz(dob, tob);
-        tz = hist.tz;
-        tzNote = hist.note;
-        _tzCtrl.text = tz.toString();
-      }
+      final tz = _selectedTz;
+      final tzNote = _tzLabelFor(tz);
+      _tzCtrl.text = tz.toString();
 
       try {
         PlatformHelper.setLocalStorage(
@@ -1557,7 +1561,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _field(I18n.t(l, 'dob'), _dobCtrl)),
+                  Expanded(child: _dateField(I18n.t(l, 'dob'), _dobCtrl)),
                   const SizedBox(width: 10),
                   Expanded(child: _field(I18n.t(l, 'tob'), _tobCtrl)),
                 ],
@@ -1572,13 +1576,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 tzCtrl: _tzCtrl,
               ),
               const SizedBox(height: 10),
+              _tzDropdown(l),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(child: _field(I18n.t(l, 'latitude'), _latCtrl)),
                   const SizedBox(width: 8),
                   Expanded(child: _field(I18n.t(l, 'longitude'), _lonCtrl)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _field(I18n.t(l, 'timezone'), _tzCtrl)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -1631,6 +1635,128 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                       ),
                     )),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _tzLabelFor(double tz) {
+    if (tz == 5.5) return 'UTC +5:30 (SLST Standard / Current)';
+    if (tz == 6.0) return 'UTC +6:00 (SLST 1996 Oct – 2006 Apr)';
+    if (tz == 6.5) return 'UTC +6:30 (SLST 1996 May – 1996 Oct)';
+    return 'UTC ${tz >= 0 ? "+" : ""}$tz';
+  }
+
+  Widget _tzDropdown(AppLang l) {
+    final options = <Map<String, dynamic>>[
+      {
+        'v': 5.5,
+        'si': 'UTC +5:30 — වත්මන් සම්මත වේලාව (2006 අප්‍රේල් පසු / 1996 පෙර)',
+        'en': 'UTC +5:30 — Current / Standard SLST',
+        'ta': 'UTC +5:30 — தற்போதைய நிலையான நேரம்',
+      },
+      {
+        'v': 6.0,
+        'si': 'UTC +6:00 — 1996 ඔක්. – 2006 අප්‍රේල් (පැය භාගයක වෙනස)',
+        'en': 'UTC +6:00 — 1996 Oct – 2006 Apr (+30 min shift)',
+        'ta': 'UTC +6:00 — 1996–2006 (+30 நிமிட மாற்றம்)',
+      },
+      {
+        'v': 6.5,
+        'si': 'UTC +6:30 — 1996 මැයි – 1996 ඔක්. (පැයක වෙනස)',
+        'en': 'UTC +6:30 — 1996 May – 1996 Oct (+60 min shift)',
+        'ta': 'UTC +6:30 — 1996 மே–அக். (+60 நிமிட மாற்றம்)',
+      },
+      {'v': 0.0, 'si': 'UTC +0:00 (London / GMT)', 'en': 'UTC +0:00 (London / GMT)', 'ta': 'UTC +0:00 (London)'},
+      {'v': 1.0, 'si': 'UTC +1:00 (Europe CET)', 'en': 'UTC +1:00 (Europe CET)', 'ta': 'UTC +1:00 (Europe)'},
+      {'v': 3.0, 'si': 'UTC +3:00 (Saudi / Qatar)', 'en': 'UTC +3:00 (Saudi / Qatar)', 'ta': 'UTC +3:00 (Middle East)'},
+      {'v': 4.0, 'si': 'UTC +4:00 (UAE / Dubai)', 'en': 'UTC +4:00 (UAE / Dubai)', 'ta': 'UTC +4:00 (Dubai)'},
+      {'v': 5.0, 'si': 'UTC +5:00 (Pakistan / Maldives)', 'en': 'UTC +5:00 (Pakistan / Maldives)', 'ta': 'UTC +5:00 (Maldives)'},
+      {'v': 8.0, 'si': 'UTC +8:00 (Singapore / Malaysia)', 'en': 'UTC +8:00 (Singapore / Malaysia)', 'ta': 'UTC +8:00 (Singapore)'},
+      {'v': 10.0, 'si': 'UTC +10:00 (Australia AEST)', 'en': 'UTC +10:00 (Australia AEST)', 'ta': 'UTC +10:00 (Australia)'},
+      {'v': -5.0, 'si': 'UTC -5:00 (USA EST / Canada)', 'en': 'UTC -5:00 (USA EST)', 'ta': 'UTC -5:00 (USA EST)'},
+      {'v': -8.0, 'si': 'UTC -8:00 (USA PST)', 'en': 'UTC -8:00 (USA PST)', 'ta': 'UTC -8:00 (USA PST)'},
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l == AppLang.si ? 'වේලා කලාපය තෝරන්න (2006 වෙනස / වත්මන් වේලාව)' : l == AppLang.ta ? 'நேர வலயம் (Timezone)' : 'Timezone (SLST 1996-2006 / Current)',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+        ),
+        const SizedBox(height: 5),
+        DropdownButtonFormField<double>(
+          initialValue: _selectedTz,
+          isExpanded: true,
+          dropdownColor: const Color(0xFF131C3D),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xBF070B19),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          items: options
+              .map((o) => DropdownMenuItem<double>(
+                    value: o['v'] as double,
+                    child: Text(
+                      o[l.name] as String,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) {
+              setState(() {
+                _selectedTz = v;
+                _tzCtrl.text = v.toString();
+              });
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _dateField(String label, TextEditingController ctrl) {
+    Future<void> pickDate() async {
+      DateTime init = DateTime(1995, 8, 14);
+      try {
+        final p = ctrl.text.trim().split('-').map(int.parse).toList();
+        if (p.length == 3) init = DateTime(p[0], p[1], p[2]);
+      } catch (_) {}
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: init,
+        firstDate: DateTime(1900),
+        lastDate: DateTime.now().add(const Duration(days: 365)),
+      );
+      if (picked != null) {
+        final d = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        setState(() => ctrl.text = d);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        const SizedBox(height: 5),
+        TextField(
+          controller: ctrl,
+          onTap: pickDate,
+          decoration: InputDecoration(
+            hintText: 'YYYY-MM-DD',
+            filled: true,
+            fillColor: const Color(0xBF070B19),
+            isDense: true,
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.calendar_month, size: 18, color: Color(0xFFF5C451)),
+              onPressed: pickDate,
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ],
@@ -1896,6 +2022,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             ],
           ),
         ),
+        _buildGrahaDoshaRemediesCard(c, l),
         _card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2015,6 +2142,169 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGrahaDoshaRemediesCard(HoroscopeResult c, AppLang l) {
+    final lagnaRashi = I18n.rashis[c.lagna.rashiIdx];
+    final sat = c.planets['Saturn']!;
+    final rahu = c.planets['Rahu']!;
+    final ketu = c.planets['Ketu']!;
+    final moon = c.planets['Moon']!;
+    final mahaPlanet = c.currentMaha.planet;
+
+    final satFromMoon = ((sat.rashiIdx - moon.rashiIdx + 12) % 12) + 1;
+    final hasErashtaka = [12, 1, 2, 8].contains(satFromMoon);
+    final gem = l == AppLang.si ? lagnaRashi['gemSi']! : l == AppLang.ta ? lagnaRashi['gemTa']! : lagnaRashi['gemEn']!;
+    final col = l == AppLang.si ? lagnaRashi['colSi']! : l == AppLang.ta ? lagnaRashi['colTa']! : lagnaRashi['colEn']!;
+
+    final itemsSi = <String>[
+      if (c.kujaDosha)
+        '🔴 කුජ දෝෂ පිළියම් (කුජ ${c.marsHouse} වන භාවයේ): සෑම අඟහරුවාදා දිනකම රතු මල්/රතු පහන් දල්වා බෝධි පූජා පවත්වන්න, කතරගම දෙවියන්ට පින් දෙන්න, සහ ඉවසීමෙන් කටයුතු කරන්න.'
+      else
+        '✅ කුජ දෝෂය නොමැත: නමුත් ශක්තිය වර්ධනයට අඟහරුවාදා පින්කම් කිරීම සුබයි.',
+      if (hasErashtaka)
+        '🪐 ශනි ඒරාෂ්ටක / අෂ්ටම අපල පිළියම් (ශනි චන්ද්‍රයාගෙන් $satFromMoon වන භාවයේ): සෑම සෙනසුරාදා දිනකම නුග හෝ බෝධියක් වටා නිල් මල්/තල තෙල් පහන් 7ක් දල්වන්න. කපුටන්ට හා දුගී මිනිසුන්ට ආහාර දන් දෙන්න.'
+      else
+        '🪐 සෙනසුරු ශාන්තිකර්මය: සෙනසුරාදා දිනවල වැඩිහිටියන්ට හා ආබාධිත අයට උපකාර කිරීම සුබදායකයි.',
+      '🌑 රාහු / කේතු අපල පිළියම් (රාහු ${rahu.house}, කේතු ${ketu.house}): බදාදා හා සෙනසුරාදා රතන සූත්‍රය/කරණීය මෙත්ත සූත්‍රය ශ්‍රවණය කරන්න. විෂ්ණු දෙවියන්ට පින් දෙන්න.',
+      '⏳ වර්තමාන ${I18n.planetName(AppLang.si, mahaPlanet)} මහා දශා ශාන්තිකර්මය: දිනපතා මෛත්‍රී භාවනාව, දෙමාපියන්ට ගෞරව කිරීම, සහ මාසිකව සංඝගත දක්ෂිණාවක් හෝ දන්දීමක් සිදු කරන්න.',
+      '💎 සුබ රත්න & වර්ණ: "$gem" මැණික රන්/රිදී මුදුවකින් පැළඳීමත්, "$col" වර්ණ වැඩිපුර භාවිතා කිරීමත් (සුබ අංක: ${lagnaRashi['nums']}) ග්‍රහ අපල දුරු කරයි.',
+    ];
+
+    final itemsEn = <String>[
+      if (c.kujaDosha)
+        '🔴 Kuja Dosha Remedies (Mars in House ${c.marsHouse}): Offer red flowers & lamps on Tuesdays, practice patience, and engage in charity.'
+      else
+        '✅ No Kuja Dosha: Charitable acts on Tuesdays maintain vitality and courage.',
+      if (hasErashtaka)
+        '🪐 Saturn Transit / Erashtaka Remedy (House $satFromMoon from Moon): Light sesame-oil lamps on Saturdays, offer food to the needy, and maintain strict discipline.'
+      else
+        '🪐 Saturn Remedy: Help elders and practice patience on Saturdays for lasting stability.',
+      '🌑 Rahu / Ketu Remedy (Rahu H${rahu.house}, Ketu H${ketu.house}): Listen to Pirith/mantras on Wednesdays and Saturdays and practice daily meditation.',
+      '⏳ Current ${I18n.planetName(AppLang.en, mahaPlanet)} Dasha Remedy: Honor parents, practice compassion, and donate to charity once a month.',
+      '💎 Lucky Gemstone & Colors: Wearing $gem and using $col (Lucky Numbers: ${lagnaRashi['nums']}) balances planetary energies.',
+    ];
+
+    final itemsTa = <String>[
+      if (c.kujaDosha)
+        '🔴 செவ்வாய் தோஷ பரிகாரம் (வீடு ${c.marsHouse}): செவ்வாய்க்கிழமைகளில் சிவப்பு மலர் அர்ச்சனை மற்றும் முருகன் வழிபாடு செய்யவும்.'
+      else
+        '✅ செவ்வாய் தோஷம் இல்லை: செவ்வாய் கிழமைகளில் தர்மம் செய்வது நன்று.',
+      if (hasErashtaka)
+        '🪐 சனி ஏழரை / அஷ்டம பரிகாரம் (ராசியிலிருந்து $satFromMoon-வது வீடு): சனிக்கிழமைகளில் எள் தீபம் ஏற்றி ஏழைகளுக்கு அன்னதானம் செய்யவும்.'
+      else
+        '🪐 சனி பரிகாரம்: சனிக்கிழமைகளில் பெரியோருக்கு உதவி செய்யவும்.',
+      '🌑 ராகு / கேது பரிகாரம் (ராகு ${rahu.house}, கேது ${ketu.house}): புதன் மற்றும் சனிக்கிழமைகளில் தியானம் மற்றும் கோவில் வழிபாடு செய்யவும்.',
+      '💎 அதிர்ஷ்ட ரத்தினம் & நிறம்: $gem மற்றும் $col (அதிர்ஷ்ட எண்கள்: ${lagnaRashi['nums']}).',
+    ];
+
+    final list = l == AppLang.si ? itemsSi : l == AppLang.ta ? itemsTa : itemsEn;
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('🛡️ ', style: TextStyle(fontSize: 18)),
+              Expanded(
+                child: Text(
+                  l == AppLang.si
+                      ? 'ග්‍රහ දෝෂ, අපල සහ නිවැරදි පිළියම්'
+                      : l == AppLang.ta
+                          ? 'கிரக தோஷங்கள் மற்றும் பரிகாரங்கள்'
+                          : 'Graha Dosha, Apala & Personalized Remedies',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+              ),
+              if (!_remediesUnlocked)
+                const Icon(Icons.lock, color: Color(0xFFFB7185), size: 20)
+              else
+                const Icon(Icons.lock_open, color: Color(0xFF6EE7B7), size: 20),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!_remediesUnlocked)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0x221877F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0x881877F2)),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    l == AppLang.si
+                        ? '🔒 ඔබේ කේන්දරයට අදාළ ග්‍රහ දෝෂ, අපල සහ නිවැරදි ශාන්තිකර්ම/පිළියම් සම්පූර්ණයෙන් බැලීමට Facebook Public Group එකක Share කරන්න.'
+                        : l == AppLang.ta
+                            ? '🔒 உங்கள் ஜாதக தோஷ பரிகாரங்களைப் பார்க்க Facebook Public Group இல் பகிரவும்.'
+                            : '🔒 Share in a Facebook Public Group to unlock your personalized Graha Dosha & Apala remedies.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13.5, height: 1.45),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      final appUrl = Uri.encodeComponent(PlatformHelper.getCurrentUrl());
+                      final quote = Uri.encodeComponent(
+                        'Echo Lanka Horascop - NASA JPL Vedic Astrology, Porondam & Apala Remedies!',
+                      );
+                      PlatformHelper.openUrl(
+                        'https://www.facebook.com/sharer/sharer.php?u=$appUrl&quote=$quote',
+                      );
+                      setState(() => _remediesUnlocked = true);
+                      PlatformHelper.setLocalStorage('echo_lanka_remedies_fb_unlocked', 'true');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l == AppLang.si
+                                ? '✅ පිළියම් අගුළු හැරියා! දැන් ඔබේ සියලුම ග්‍රහ අපල පිළියම් බලන්න.'
+                                : '✅ Remedies unlocked!',
+                          ),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1877F2),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                    ),
+                    icon: const Icon(Icons.share, size: 18),
+                    label: Text(
+                      l == AppLang.si
+                          ? 'Facebook Public Group එකක Share කර Unlock කරන්න'
+                          : l == AppLang.ta
+                              ? 'Facebook இல் பகிர்ந்து திறக்கவும்'
+                              : 'Share on Facebook Public Group to Unlock',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Column(
+              children: list
+                  .map(
+                    (item) => Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: const Color(0x0DFFFFFF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0x3334D399)),
+                      ),
+                      child: Text(item, style: const TextStyle(fontSize: 13.2, height: 1.5)),
+                    ),
+                  )
+                  .toList(),
+            ),
+        ],
+      ),
     );
   }
 

@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.0.2",
+  "versionCode": 4,
+  "versionName": "1.0.3",
   "apkUrl": "https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk",
-  "notesSi": "Android Google Login දෝෂය සම්පූර්ණයෙන්ම නිවැරදි කරන ලදී! Native Google Sign-In සමඟ Community Chat සහ සියලුම නව විශේෂාංග ඇතුළත්.",
-  "notesEn": "Fixed Android Google Login using native Google Sign-In! Includes Community Chat and all new features.",
-  "notesTa": "Android Google உள்நுழைவு சிக்கல் முழுமையாக சரிசெய்யப்பட்டது! புதிய அம்சங்களுடன் பதிப்பு 1.0.2."
+  "notesSi": "2006 වේලා වෙනස Dropdown, කැලැන්ඩරයෙන් උපන් දිනය, මහියංගනය ඇතුළු සියලුම රෝහල් සෙවුම සහ ග්‍රහ අපල පිළියම් ඇතුළත්!",
+  "notesEn": "Includes Timezone Dropdown (SLST 1996-2006), DOB Calendar picker, expanded Sri Lankan hospitals (incl. Mahiyangana), and Graha Dosha & Apala remedies!",
+  "notesTa": "நேர வலயம் Dropdown, நாட்காட்டி பிறந்த திகதி, மஹியங்கனை உள்ளிட்ட வைத்தியசாலைகள் மற்றும் கிரக தோஷ பரிகாரங்கள்!"
 }

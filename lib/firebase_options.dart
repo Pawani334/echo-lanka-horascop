@@ -4,6 +4,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform => kIsWeb ? web : android;
 
+  // Paste your Web OAuth Client ID from Firebase Console ->
+  // Authentication -> Sign-in method -> Google -> Web SDK configuration -> Web client ID
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '',
+  );
+
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyAlaDlSbw0-CSh7HHDXCA0ldyI9O0bmHBk',
     appId: '1:841042081085:web:76a3efa0c00b9cfa2e4154',

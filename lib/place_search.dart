@@ -106,6 +106,46 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
           ));
         }
       }
+      // Targeted search for hospitals in the entered city/town (e.g., Mahiyangana)
+      final hospitalQueries = [
+        '$q hospital',
+        if (q.contains('මහියංගන') || q.toLowerCase().contains('mahiyang')) 'Mahiyangana hospital Sri Lanka',
+      ];
+      for (final hq in hospitalQueries) {
+        try {
+          final hUri = Uri.https('nominatim.openstreetmap.org', '/search', {
+            'q': hq,
+            'format': 'json',
+            'limit': '8',
+            'addressdetails': '1',
+            'namedetails': '1',
+            'accept-language': langCode,
+          });
+          final hResp = await http.get(hUri, headers: {
+            'User-Agent': 'EchoLankaHorascop/1.0',
+            'Accept-Language': langCode,
+          }).timeout(const Duration(seconds: 4));
+          if (hResp.statusCode == 200) {
+            final items = jsonDecode(hResp.body) as List<dynamic>;
+            for (final item in items) {
+              final lat = double.tryParse('${item['lat']}') ?? 0.0;
+              final lon = double.tryParse('${item['lon']}') ?? 0.0;
+              final isSlOrIn = (lat >= 5.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.5);
+              final tz = isSlOrIn ? 5.5 : (lon / 15.0 * 2).round() / 2.0;
+              final disp = (item['display_name'] as String?) ?? hq;
+              if (remote.any((r) => r.name == disp)) continue;
+              remote.add(PlacePreset(
+                name: disp,
+                nameSi: disp,
+                nameTa: disp,
+                lat: lat,
+                lon: lon,
+                tz: tz,
+              ));
+            }
+          }
+        } catch (_) {}
+      }
     } catch (_) {}
 
     // Fallback/supplement with Photon worldwide geocoder if Nominatim returned few results
