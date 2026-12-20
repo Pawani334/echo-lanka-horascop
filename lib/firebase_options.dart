@@ -8,7 +8,7 @@ class DefaultFirebaseOptions {
   // Authentication -> Sign-in method -> Google -> Web SDK configuration -> Web client ID
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '',
+    defaultValue: '841042081085-k48doshbfafpagg4ga8cab45dcb74kqk.apps.googleusercontent.com',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
