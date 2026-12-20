@@ -48,8 +48,13 @@
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function(regs) {
         for (var i = 0; i < regs.length; i++) {
-          regs[i].unregister();
+          var scriptUrl = regs[i].active ? regs[i].active.scriptURL : '';
+          if (scriptUrl.indexOf('flutter_service_worker') !== -1) {
+            regs[i].unregister();
+          }
         }
+      }).finally(function() {
+        navigator.serviceWorker.register('sw.js').catch(function() {});
       });
     }
   </script>
