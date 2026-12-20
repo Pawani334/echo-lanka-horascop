@@ -280,8 +280,27 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       } else {
         await FirebaseAuth.instance.signInWithProvider(fbProvider);
       }
+    } on FirebaseAuthException catch (e) {
+      final l = widget.lang;
+      String msg;
+      if (e.code == 'operation-not-allowed') {
+        msg = l == AppLang.si
+            ? 'Facebook Login සක්‍රීය කර නැත. Firebase Console → Authentication → Sign-in method → Facebook වෙත ගොස් Facebook App ID & App Secret ඇතුළත් කර Enable කරන්න.'
+            : 'Facebook Sign-In is not enabled in Firebase Console (Authentication → Sign-in method → Facebook).';
+      } else if (e.code == 'popup-closed-by-user' || e.code == 'popup-blocked') {
+        msg = l == AppLang.si
+            ? 'Facebook Login කවුළුව වැසී ගියේය හෝ Block විය. Browser Popups අවසර දී නැවත උත්සාහ කරන්න (හෝ Google ගිණුමෙන් පිවිසෙන්න).'
+            : 'Facebook login popup was closed or blocked. Please allow popups and try again, or sign in with Google.';
+      } else if (e.code == 'account-exists-with-different-credential') {
+        msg = l == AppLang.si
+            ? 'මෙම Email ලිපිනය දැනටමත් Google ගිණුමකින් ලියාපදිංචි වී ඇත. කරුණාකර Google ගිණුමෙන් පිවිසෙන්න.'
+            : 'An account already exists with the same email. Please sign in with Google.';
+      } else {
+        msg = '${e.code}: ${e.message ?? e.toString()}';
+      }
+      if (mounted) setState(() => _error = msg);
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _signingIn = false);
     }
@@ -1391,7 +1410,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
+                    padding: EdgeInsets.fromLTRB(isWide ? 18 : 12, 16, isWide ? 18 : 12, 170),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1180),
@@ -1443,8 +1462,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             ),
           // Floating "Chat with Astrologer" button
           Positioned(
-            right: 16,
-            bottom: 16,
+            right: 14,
+            bottom: 14,
             child: FloatingActionButton.extended(
               backgroundColor: const Color(0xFFF5C451),
               foregroundColor: const Color(0xFF090D1E),
@@ -1454,10 +1473,16 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   builder: (_) => AstrologerChatDialog(lang: l, currentChart: _chart),
                 );
               },
-              icon: const Text('🧙', style: TextStyle(fontSize: 18)),
+              icon: const Text('🧙', style: TextStyle(fontSize: 17)),
               label: Text(
-                I18n.t(l, 'chatAstrologer'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                isWide
+                    ? I18n.t(l, 'chatAstrologer')
+                    : (l == AppLang.si
+                        ? 'AI ජ්‍යෝතිෂ්‍ය'
+                        : l == AppLang.ta
+                            ? 'AI ஜோதிடர்'
+                            : 'AI Chat'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
               ),
             ),
           ),
@@ -1641,18 +1666,20 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 child: const Center(child: Text('☸', style: TextStyle(fontSize: 22, color: Color(0xFF090D1E)))),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    I18n.t(l, 'appTitle'),
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
-                  ),
-                  Text(
-                    I18n.t(l, 'appSubtitle'),
-                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
-                  ),
-                ],
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      I18n.t(l, 'appTitle'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                    ),
+                    Text(
+                      I18n.t(l, 'appSubtitle'),
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1673,9 +1700,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        widget.user!.displayName ?? widget.user!.email ?? 'User',
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      Flexible(
+                        child: Text(
+                          widget.user!.displayName ?? widget.user!.email ?? 'User',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       TextButton(
@@ -2015,15 +2045,15 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   ElevatedButton.icon(
                     onPressed: _saveCurrentChart,
                     icon: const Icon(Icons.save, size: 16),
                     label: Text(I18n.t(l, 'saveChartBtn')),
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: _handlePdfDownload,
                     icon: Icon(_pdfUnlocked ? Icons.picture_as_pdf : Icons.lock_outline, size: 16),
