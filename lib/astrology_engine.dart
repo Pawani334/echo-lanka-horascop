@@ -1424,4 +1424,215 @@ class AstrologyEngine {
     results.sort((a, b) => b.score.compareTo(a.score));
     return results.take(8).toList();
   }
+
+  static Map<String, dynamic> getFullPanchangaForDate(DateTime dtLocal) {
+    final utc = dtLocal.subtract(const Duration(hours: 5, minutes: 30));
+    final jd = computeJulianDay(DateTime.utc(utc.year, utc.month, utc.day, 6, 0));
+    final aya = computeLahiriAyanamsa(jd);
+    final pls = _fallbackPlanets(jd);
+    final sunSid = _norm360((pls['Sun']!['tropicalLon'] as double) - aya);
+    final moonSid = _norm360((pls['Moon']!['tropicalLon'] as double) - aya);
+
+    final diff = _norm360(moonSid - sunSid);
+    final tithiIdx = (diff / 12.0).floor() + 1;
+    final tithiStr = tithiIdx <= 15 ? 'Shukla $tithiIdx' : 'Krishna ${tithiIdx - 15}';
+    final nakIdx = (moonSid / (360.0 / 27.0)).floor() % 27;
+    final yogaIdx = (_norm360(moonSid + sunSid) / (360.0 / 27.0)).floor() % 27 + 1;
+    const karanas = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti'];
+    final karana = karanas[(diff / 6.0).floor() % 7];
+    final sun0 = dtLocal.weekday % 7;
+
+    const yamaganda = [
+      '12:00 – 13:30',
+      '10:30 – 12:00',
+      '09:00 – 10:30',
+      '07:30 – 09:00',
+      '06:00 – 07:30',
+      '15:00 – 16:30',
+      '13:30 – 15:00',
+    ];
+    const gulika = [
+      '15:00 – 16:30',
+      '13:30 – 15:00',
+      '12:00 – 13:30',
+      '10:30 – 12:00',
+      '09:00 – 10:30',
+      '07:30 – 09:00',
+      '06:00 – 07:30',
+    ];
+
+    return {
+      'varaIdx': sun0,
+      'tithi': tithiStr,
+      'nakIdx': nakIdx,
+      'yogaNum': yogaIdx,
+      'karana': karana,
+      'rahuKalaya': getRahuKalaya(sun0),
+      'yamaganda': yamaganda[sun0],
+      'gulika': gulika[sun0],
+      'abhijit': '11:48 – 12:36',
+      'subhaHoras': getHorasForDay(dtLocal).subha,
+      'sunRashiIdx': (sunSid / 30.0).floor() % 12,
+      'moonRashiIdx': (moonSid / 30.0).floor() % 12,
+    };
+  }
+
+  static List<Map<String, dynamic>> getGocharaTransits(int userMoonRashiIdx) {
+    final now = DateTime.now();
+    final utc = now.subtract(const Duration(hours: 5, minutes: 30));
+    final jd = computeJulianDay(DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute));
+    final aya = computeLahiriAyanamsa(jd);
+    final pls = _fallbackPlanets(jd);
+
+    const names = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+    final out = <Map<String, dynamic>>[];
+
+    for (final pName in names) {
+      final sid = _norm360((pls[pName]!['tropicalLon'] as double) - aya);
+      final rashiIdx = (sid / 30.0).floor() % 12;
+      final houseFromMoon = ((rashiIdx - userMoonRashiIdx + 12) % 12) + 1;
+      final good = [1, 2, 3, 5, 6, 9, 10, 11].contains(houseFromMoon);
+      out.add({
+        'planet': pName,
+        'rashiIdx': rashiIdx,
+        'deg': formatDMS(sid - rashiIdx * 30.0),
+        'houseFromMoon': houseFromMoon,
+        'good': good,
+      });
+    }
+    return out;
+  }
+
+  static Map<String, dynamic> calculateNumerology(String name, String dob) {
+    int reduceNum(int n) {
+      while (n > 9 && n != 11 && n != 22 && n != 33) {
+        var s = 0;
+        for (final ch in n.toString().split('')) {
+          s += int.parse(ch);
+        }
+        n = s;
+      }
+      return n;
+    }
+
+    final digits = dob.replaceAll(RegExp(r'[^0-9]'), '');
+    var lifeSum = 0;
+    for (final ch in digits.split('')) {
+      lifeSum += int.parse(ch);
+    }
+    final lifePath = digits.isEmpty ? 1 : reduceNum(lifeSum);
+
+    const pyth = {
+      'A': 1, 'J': 1, 'S': 1,
+      'B': 2, 'K': 2, 'T': 2,
+      'C': 3, 'L': 3, 'U': 3,
+      'D': 4, 'M': 4, 'V': 4,
+      'E': 5, 'N': 5, 'W': 5,
+      'F': 6, 'O': 6, 'X': 6,
+      'G': 7, 'P': 7, 'Y': 7,
+      'H': 8, 'Q': 8, 'Z': 8,
+      'I': 9, 'R': 9,
+    };
+    var nameSum = 0;
+    for (final ch in name.toUpperCase().split('')) {
+      nameSum += pyth[ch] ?? 0;
+    }
+    final destiny = nameSum == 0 ? lifePath : reduceNum(nameSum);
+
+    return {'lifePath': lifePath, 'destiny': destiny};
+  }
+
+  static List<int> generateLotteryNumbers(String dob) {
+    final digits = dob.replaceAll(RegExp(r'[^0-9]'), '');
+    final seedBase = digits.isEmpty ? 19950814 : int.tryParse(digits) ?? 19950814;
+    final today = DateTime.now();
+    final seed = seedBase + today.year * 10000 + today.month * 100 + today.day;
+    final rng = math.Random(seed);
+    final set = <int>{};
+    while (set.length < 6) {
+      set.add(rng.nextInt(49) + 1);
+    }
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  static List<Map<String, dynamic>> drawTarotCards() {
+    const deck = [
+      {
+        'nameSi': 'The Sun (සූර්යයා)',
+        'nameEn': 'The Sun',
+        'nameTa': 'சூரியன் (The Sun)',
+        'icon': '☀️',
+        'si': 'ජයග්‍රහණය, ප්‍රීතිය, ආත්ම විශ්වාසය සහ නව ආලෝකයක් උදා වන බව පෙන්වයි.',
+        'en': 'Success, vitality, joy, and bright clarity ahead.',
+        'ta': 'வெற்றி, மகிழ்ச்சி மற்றும் தெளிவான எதிர்காலத்தைக் குறிக்கிறது.',
+      },
+      {
+        'nameSi': 'The Star (තාරකාව)',
+        'nameEn': 'The Star',
+        'nameTa': 'நட்சத்திரம் (The Star)',
+        'icon': '🌟',
+        'si': 'බලාපොරොත්තු ඉටුවීම, සුවය සහ ආධ්‍යාත්මික මගපෙන්වීම හිමිවේ.',
+        'en': 'Hope, renewal, inspiration, and spiritual guidance.',
+        'ta': 'நம்பிக்கை, புதுப்பித்தல் மற்றும் ஆன்மீக வழிகாட்டல் கிடைக்கும்.',
+      },
+      {
+        'nameSi': 'Wheel of Fortune (වාසනාවේ රෝදය)',
+        'nameEn': 'Wheel of Fortune',
+        'nameTa': 'அதிர்ஷ்ட சக்கரம்',
+        'icon': '☸️',
+        'si': 'හදිසි ධනාත්මක වෙනසක් සහ වාසනාවන්ත කාල පරිච්ඡේදයක් ආරම්භ වේ.',
+        'en': 'Turning point, good fortune, and destined positive change.',
+        'ta': 'நல்ல திருப்புமுனை மற்றும் அதிர்ஷ்ட காலத்தைக் குறிக்கிறது.',
+      },
+      {
+        'nameSi': 'The Empress (මහේෂිකාව)',
+        'nameEn': 'The Empress',
+        'nameTa': 'பேரரசி (The Empress)',
+        'icon': '👑',
+        'si': 'සමෘද්ධිය, පවුලේ සතුට, නිර්මාණශීලීත්වය සහ මූල්‍ය වර්ධනය.',
+        'en': 'Abundance, nurturing relationships, creativity, and prosperity.',
+        'ta': 'செழிப்பு, குடும்ப மகிழ்ச்சி மற்றும் படைப்பாற்றல் வளரும்.',
+      },
+      {
+        'nameSi': 'The Magician (මායාකරු)',
+        'nameEn': 'The Magician',
+        'nameTa': 'மந்திரவாதி (The Magician)',
+        'icon': '🪄',
+        'si': 'ඔබ සතු හැකියාවන්ගෙන් ඉහළ ප්‍රතිඵල ලබා ගැනීමට හොඳම කාලයයි.',
+        'en': 'Manifestation, skill mastery, and turning ideas into reality.',
+        'ta': 'திறமைகளைப் பயன்படுத்தி எண்ணங்களை நனவாக்கும் நேரம்.',
+      },
+      {
+        'nameSi': 'The Chariot (රථාචාර්යයා)',
+        'nameEn': 'The Chariot',
+        'nameTa': 'தேர் (The Chariot)',
+        'icon': '🛡️',
+        'si': 'දැඩි අධිෂ්ඨානයෙන් බාධක ජයගෙන ඉදිරියට යාමට හැකි වේ.',
+        'en': 'Determination, willpower, victory over obstacles, and travel.',
+        'ta': 'மன உறுதியுடன் தடைகளை வென்று முன்னேறுவீர்கள்.',
+      },
+      {
+        'nameSi': 'Strength (ශක්තිය)',
+        'nameEn': 'Strength',
+        'nameTa': 'வலிமை (Strength)',
+        'icon': '🦁',
+        'si': 'ඉවසීම, කරුණාව සහ අභ්‍යන්තර ධෛර්යය මගින් සියල්ල ජය ගනී.',
+        'en': 'Inner courage, patience, compassion, and quiet resilience.',
+        'ta': 'பொறுமை, கருணை மற்றும் உள்ளார்ந்த தைரியத்தால் வெற்றி பெறுவீர்கள்.',
+      },
+      {
+        'nameSi': 'The Hermit (තාපසයා)',
+        'nameEn': 'The Hermit',
+        'nameTa': 'துறவி (The Hermit)',
+        'icon': '🏮',
+        'si': 'ගැඹුරු චින්තනය, ඥානය සහ නිවැරදි තීරණ ගැනීමේ කාලයයි.',
+        'en': 'Inner wisdom, reflection, and seeking deeper truth.',
+        'ta': 'ஆழ்ந்த சிந்தனை மற்றும் சரியான முடிவெடுக்கும் காலம்.',
+      },
+    ];
+    final rng = math.Random();
+    final copy = List<Map<String, dynamic>>.from(deck)..shuffle(rng);
+    return copy.take(3).toList();
+  }
 }

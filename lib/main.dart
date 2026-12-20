@@ -9,9 +9,11 @@ import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
 import 'astrology_engine.dart';
+import 'extra_views.dart';
 import 'firebase_options.dart';
 import 'i18n.dart';
 import 'kendara_chart.dart';
+import 'place_search.dart';
 import 'platform_helper.dart';
 
 Future<void> main() async {
@@ -1090,6 +1092,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     final isWide = MediaQuery.of(context).size.width >= 980;
 
     return Scaffold(
+      drawer: isWide ? null : Drawer(backgroundColor: const Color(0xFF0A1229), child: SafeArea(child: _buildNavSidebar(l, isDrawer: true))),
       body: Stack(
         children: [
           Container(
@@ -1100,44 +1103,39 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 colors: [Color(0xFF172047), Color(0xFF070B19), Color(0xFF04060F)],
               ),
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1280),
-                  child: Column(
-                    children: [
-                      _buildTopBar(l),
-                      const SizedBox(height: 14),
-                      _buildModeTabs(l),
-                      const SizedBox(height: 18),
-                      if (_activeTab == 2)
-                        _buildMuhurthaView(l)
-                      else if (_activeTab == 1)
-                        _buildPorondamView(l)
-                      else if (isWide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isWide)
+                  Container(
+                    width: 245,
+                    height: MediaQuery.of(context).size.height,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF0A1432),
+                      border: Border(right: BorderSide(color: Color(0x28F5C451))),
+                    ),
+                    child: _buildNavSidebar(l),
+                  ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 170),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180),
+                        child: Column(
                           children: [
-                            SizedBox(width: 370, child: _buildSidebar(l)),
-                            const SizedBox(width: 22),
-                            Expanded(child: _buildResultsArea(l)),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            _buildSidebar(l),
-                            const SizedBox(height: 20),
-                            _buildResultsArea(l),
+                            _buildTopBar(l, showMenuBtn: !isWide),
+                            const SizedBox(height: 16),
+                            _buildActiveSection(l, isWide),
+                            const SizedBox(height: 12),
+                            _buildRatingCard(l),
                           ],
                         ),
-                      const SizedBox(height: 12),
-                      _buildRatingCard(l),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
           // Side Video Ad Pop-up (Right Side)
@@ -1168,12 +1166,150 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 onSkip: () => setState(() => _showBottomAd = false),
               ),
             ),
+          // Floating "Chat with Astrologer" button
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              backgroundColor: const Color(0xFFF5C451),
+              foregroundColor: const Color(0xFF090D1E),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => AstrologerChatDialog(lang: l),
+                );
+              },
+              icon: const Text('🧙', style: TextStyle(fontSize: 18)),
+              label: Text(
+                I18n.t(l, 'chatAstrologer'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTopBar(AppLang l) {
+  Widget _buildActiveSection(AppLang l, bool isWide) {
+    switch (_activeTab) {
+      case 1:
+        return _buildPorondamView(l);
+      case 2:
+        return _buildMuhurthaView(l);
+      case 3:
+        return ThathkalaView(lang: l);
+      case 4:
+        return PanchangaView(lang: l);
+      case 5:
+        return GocharaView(lang: l);
+      case 6:
+        return DailyHoroscopeView(lang: l);
+      case 7:
+        return YearlyForecastView(lang: l);
+      case 8:
+        return TodayLuckView(lang: l);
+      case 9:
+        return PalmistryView(lang: l);
+      case 10:
+        return NumerologyView(lang: l);
+      case 11:
+        return LotteryNumbersView(lang: l);
+      case 12:
+        return GemstoneView(lang: l);
+      case 13:
+        return TarotView(lang: l);
+      default:
+        if (isWide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 350, child: _buildSidebar(l)),
+              const SizedBox(width: 20),
+              Expanded(child: _buildResultsArea(l)),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            _buildSidebar(l),
+            const SizedBox(height: 20),
+            _buildResultsArea(l),
+          ],
+        );
+    }
+  }
+
+  Widget _buildNavSidebar(AppLang l, {bool isDrawer = false}) {
+    Widget navItem(int idx, String emoji, String labelKey) {
+      final active = _activeTab == idx;
+      return InkWell(
+        onTap: () {
+          setState(() => _activeTab = idx);
+          if (idx == 1 && _porondam == null) _checkPorondam();
+          if (isDrawer) Navigator.of(context).pop();
+        },
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: active ? const Color(0x28F5C451) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: active ? const Border(left: BorderSide(color: Color(0xFFF5C451), width: 3)) : null,
+          ),
+          child: Row(
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  I18n.t(l, labelKey),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                    color: active ? const Color(0xFFFDE68A) : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          child: Text(I18n.t(l, 'secAstrology'),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFF5C451))),
+        ),
+        navItem(0, '📜', 'navKendara'),
+        navItem(3, '🕒', 'navThathkala'),
+        navItem(4, '📆', 'navPanchanga'),
+        navItem(5, '🌍', 'navGochara'),
+        navItem(6, '☀️', 'navDaily'),
+        navItem(1, '💑', 'navPorondam'),
+        navItem(2, '⭐', 'navMuhurtha'),
+        navItem(7, '📅', 'navYearly'),
+        navItem(8, '🌟', 'navLuck'),
+        const Divider(color: Color(0x1FFFFFFF), height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          child: Text(I18n.t(l, 'secOther'),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFF5C451))),
+        ),
+        navItem(9, '🖐', 'navPalmistry'),
+        navItem(10, '🔢', 'navNumerology'),
+        navItem(11, '🎯', 'navLottery'),
+        navItem(12, '💎', 'navGemstone'),
+        navItem(13, '🃏', 'navTarot'),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(AppLang l, {bool showMenuBtn = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
@@ -1190,6 +1326,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (showMenuBtn)
+                Builder(
+                  builder: (ctx) => IconButton(
+                    icon: const Icon(Icons.menu, color: Color(0xFFFDE68A)),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
+                ),
               Container(
                 width: 44,
                 height: 44,
@@ -1297,49 +1440,14 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(I18n.t(l, 'placeOfBirth'), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
-              const SizedBox(height: 5),
-              TextField(
-                controller: _placeCtrl,
-                onChanged: _searchPlaces,
-                onTap: () => _searchPlaces(_placeCtrl.text),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color(0xBF070B19),
-                  isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                ),
+              PlaceSearchField(
+                lang: l,
+                label: I18n.t(l, 'placeOfBirth'),
+                placeCtrl: _placeCtrl,
+                latCtrl: _latCtrl,
+                lonCtrl: _lonCtrl,
+                tzCtrl: _tzCtrl,
               ),
-              if (_placeSuggestions.isNotEmpty)
-                Container(
-                  margin: const EdgeInsets.only(top: 4),
-                  constraints: const BoxConstraints(maxHeight: 190),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF131C3D),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x47F5C451)),
-                  ),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _placeSuggestions.length,
-                    itemBuilder: (_, idx) {
-                      final p = _placeSuggestions[idx];
-                      return ListTile(
-                        dense: true,
-                        title: Text(p.label(l), style: const TextStyle(fontSize: 12.5)),
-                        subtitle: Text('${p.lat.toStringAsFixed(3)}, ${p.lon.toStringAsFixed(3)}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
-                        onTap: () {
-                          _placeCtrl.text = p.label(l);
-                          _latCtrl.text = p.lat.toStringAsFixed(4);
-                          _lonCtrl.text = p.lon.toStringAsFixed(4);
-                          _tzCtrl.text = p.tz.toString();
-                          setState(() => _placeSuggestions = []);
-                        },
-                      );
-                    },
-                  ),
-                ),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -2027,16 +2135,25 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                     Expanded(child: _field('${I18n.t(l, 'tob')} (HH:MM)', _mTobCtrl)),
                   ];
                   final fields2 = [
-                    Expanded(child: _field(I18n.t(l, 'placeOfBirth'), _mPlaceCtrl)),
+                    Expanded(
+                      child: PlaceSearchField(
+                        lang: l,
+                        label: I18n.t(l, 'placeOfBirth'),
+                        placeCtrl: _mPlaceCtrl,
+                        latCtrl: _mLatCtrl,
+                        lonCtrl: _mLonCtrl,
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(child: _field(I18n.t(l, 'targetStartDate'), _mStartCtrl)),
                   ];
                   if (wide) {
                     return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: fields1),
                         const SizedBox(height: 10),
-                        Row(children: fields2),
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: fields2),
                       ],
                     );
                   }
@@ -2050,7 +2167,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                         Expanded(child: _field(I18n.t(l, 'tob'), _mTobCtrl)),
                       ]),
                       const SizedBox(height: 8),
-                      _field(I18n.t(l, 'placeOfBirth'), _mPlaceCtrl),
+                      PlaceSearchField(
+                        lang: l,
+                        label: I18n.t(l, 'placeOfBirth'),
+                        placeCtrl: _mPlaceCtrl,
+                        latCtrl: _mLatCtrl,
+                        lonCtrl: _mLonCtrl,
+                      ),
                       const SizedBox(height: 8),
                       _field(I18n.t(l, 'targetStartDate'), _mStartCtrl),
                     ],
