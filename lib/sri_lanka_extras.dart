@@ -758,8 +758,8 @@ class _Litha2027ViewState extends State<Litha2027View> {
                 children: [
                   Text(
                     l == AppLang.si
-                        ? '📜 ශ්‍රී ලංකා සුහද පංචාංග ලිත ($_year)'
-                        : '📜 Sri Lanka Suhada Panchanga Litha ($_year)',
+                        ? '📜 Echo Lanka ලිත ($_year)'
+                        : '📜 Echo Lanka Litha ($_year)',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
                   ),
                   DropdownButton<int>(

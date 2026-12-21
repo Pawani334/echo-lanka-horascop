@@ -1624,7 +1624,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(2, '⭐', 'navMuhurtha'),
         navItem(7, '📅', 'navYearly'),
         navItem(8, '🌟', 'navLuck'),
-        navItem(18, '📜', '', directLabel: l == AppLang.si ? 'ලිත 2027+' : l == AppLang.ta ? 'பஞ்சாங்கம் 2027+' : 'Litha 2027+'),
+        navItem(18, '📜', '', directLabel: l == AppLang.si ? 'Echo Lanka ලිත' : l == AppLang.ta ? 'Echo Lanka பஞ்சாங்கம்' : 'Echo Lanka Litha'),
         navItem(19, '👶', '', directLabel: l == AppLang.si ? 'දරුවන්ට නම් තැබීම' : l == AppLang.ta ? 'குழந்தை பெயர்' : 'Baby Naming (50)'),
         navItem(20, '🪔', '', directLabel: l == AppLang.si ? 'උත්සව චාරිත්‍ර' : l == AppLang.ta ? 'சடங்குகள்' : 'Rituals Guide'),
         const Divider(color: Color(0x1FFFFFFF), height: 24),
