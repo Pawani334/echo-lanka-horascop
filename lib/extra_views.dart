@@ -647,7 +647,33 @@ class _DailyHoroscopeViewState extends State<DailyHoroscopeView> {
                       Text(p.summary[l] ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.2, height: 1.4)),
                       const SizedBox(height: 10),
                       OutlinedButton(
-                        onPressed: () => setState(() => _selectedRashi = p.rashiIdx),
+                        onPressed: () {
+                          setState(() => _selectedRashi = p.rashiIdx);
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: const Color(0xFF101730),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                                side: const BorderSide(color: Color(0x55F5C451)),
+                              ),
+                              title: Text(
+                                '☀️ ${I18n.rashis[p.rashiIdx][l.name]} — ${I18n.t(l, 'navDaily')}',
+                                style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16, fontWeight: FontWeight.bold),
+                              ),
+                              content: SingleChildScrollView(
+                                child: _buildSingleRashiCard(p, l),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(),
+                                  child: Text(l == AppLang.si ? 'වසන්න' : 'Close',
+                                      style: const TextStyle(color: Color(0xFFF5C451), fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFF5C451),
                           side: const BorderSide(color: Color(0xFFF5C451)),
