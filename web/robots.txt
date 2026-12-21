@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pawani334.github.io/echo-lanka-horascop/sitemap.xml
