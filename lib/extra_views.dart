@@ -29,62 +29,267 @@ class _ThathkalaViewState extends State<ThathkalaView> {
   HoroscopeResult? _chart;
   bool _loading = false;
   final _questionCtrl = TextEditingController();
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = TimeOfDay.now();
+  int _placeIdx = 0;
+
+  static const _places = <Map<String, dynamic>>[
+    {'name': 'Colombo, Sri Lanka', 'si': 'කොළඹ', 'lat': 6.9271, 'lon': 79.8612},
+    {'name': 'Kandy, Sri Lanka', 'si': 'මහනුවර', 'lat': 7.2906, 'lon': 80.6337},
+    {'name': 'Galle, Sri Lanka', 'si': 'ගාල්ල', 'lat': 6.0535, 'lon': 80.2210},
+    {'name': 'Kurunegala, Sri Lanka', 'si': 'කුරුණෑගල', 'lat': 7.4863, 'lon': 80.3623},
+    {'name': 'Ratnapura, Sri Lanka', 'si': 'රත්නපුර', 'lat': 6.6828, 'lon': 80.4024},
+    {'name': 'Anuradhapura, Sri Lanka', 'si': 'අනුරාධපුරය', 'lat': 8.3114, 'lon': 80.4037},
+    {'name': 'Jaffna, Sri Lanka', 'si': 'යාපනය', 'lat': 9.6615, 'lon': 80.0255},
+    {'name': 'Batticaloa, Sri Lanka', 'si': 'මඩකලපුව', 'lat': 7.7310, 'lon': 81.6747},
+    {'name': 'Mahiyanganaya, Sri Lanka', 'si': 'මහියංගනය', 'lat': 7.3333, 'lon': 81.0000},
+  ];
 
   @override
   void initState() {
     super.initState();
-    _calcNow();
+    _calcChart(useNow: true);
   }
 
-  Future<void> _calcNow() async {
+  @override
+  void dispose() {
+    _questionCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _calcChart({bool useNow = false}) async {
     setState(() => _loading = true);
-    final now = DateTime.now();
-    final dob = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final tob = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    if (useNow) {
+      _selectedDate = DateTime.now();
+      _selectedTime = TimeOfDay.now();
+    }
+    final dob =
+        '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+    final tob =
+        '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
+    final place = _places[_placeIdx];
     final res = await AstrologyEngine.calculate(
-      name: 'තත්කාල කේන්දරය',
+      name: _questionCtrl.text.trim().isEmpty ? 'තත්කාල කේන්දරය' : _questionCtrl.text.trim(),
       dob: dob,
       tob: tob,
-      placeName: 'Colombo, Sri Lanka',
-      lat: 6.9271,
-      lon: 79.8612,
+      placeName: place['name'] as String,
+      lat: place['lat'] as double,
+      lon: place['lon'] as double,
       tz: 5.5,
       tzNote: 'SLST UTC +5:30',
     );
-    if (mounted) setState(() { _chart = res; _loading = false; });
+    if (mounted) {
+      setState(() {
+        _chart = res;
+        _loading = false;
+      });
+    }
+  }
+
+  String _buildPrashnaVerdict(HoroscopeResult c, AppLang l) {
+    final lagnaHouse = c.lagna.rashiIdx;
+    final moon = c.planets['Moon']!;
+    final jup = c.planets['Jupiter']!;
+    final ven = c.planets['Venus']!;
+    final sat = c.planets['Saturn']!;
+    final mars = c.planets['Mars']!;
+
+    final moonHouse = ((moon.rashiIdx - lagnaHouse) % 12) + 1;
+    final jupHouse = ((jup.rashiIdx - lagnaHouse) % 12) + 1;
+    final venHouse = ((ven.rashiIdx - lagnaHouse) % 12) + 1;
+    final satHouse = ((sat.rashiIdx - lagnaHouse) % 12) + 1;
+    final marsHouse = ((mars.rashiIdx - lagnaHouse) % 12) + 1;
+
+    int score = 60;
+    if ([1, 4, 5, 7, 9, 10, 11].contains(moonHouse)) score += 15;
+    if ([6, 8, 12].contains(moonHouse)) score -= 18;
+    if ([1, 4, 5, 7, 9, 10, 11].contains(jupHouse)) score += 15;
+    if ([1, 4, 5, 7, 9, 10, 11].contains(venHouse)) score += 8;
+    if ([1, 6, 8, 12].contains(satHouse)) score -= 10;
+    if ([6, 8, 12].contains(marsHouse)) score -= 8;
+    score = score.clamp(25, 96);
+
+    final q = _questionCtrl.text.trim();
+    final isPositive = score >= 62;
+    final moonRashi = I18n.rashis[moon.rashiIdx][l.name] ?? '';
+    final jupRashi = I18n.rashis[jup.rashiIdx][l.name] ?? '';
+
+    if (l == AppLang.si) {
+      final header = q.isNotEmpty ? 'ප්‍රශ්නය: "$q"\n\n' : '';
+      final outcome = isPositive
+          ? '✅ සාර්ථකත්ව ප්‍රතිශතය: $score% (සුබ ප්‍රතිඵල පෙන්වයි)'
+          : '⚠️ සාර්ථකත්ව ප්‍රතිශතය: $score% (ප්‍රමාද හෝ බාධා පෙන්වයි — ඉවසීමෙන් කටයුතු කරන්න)';
+      final detail = isPositive
+          ? 'තත්කාල ලග්නයෙන් $moonHouse වැන්නේ සඳු ($moonRashi) සහ $jupHouse වැන්නේ ගුරු ($jupRashi) පිහිටීම නිසා ඔබ සිතන කාරණය ක්‍රමයෙන් සාර්ථක වීමේ ඉහළ හැකියාවක් ඇත. සුබ හෝරාවක කටයුතු ආරම්භ කිරීමෙන් ඉක්මන් ප්‍රතිඵල ලැබේ.'
+          : 'තත්කාල සටහනේ සඳු $moonHouse වැන්නේ ($moonRashi) සහ ශනි $satHouse වැන්නේ පිහිටීම නිසා මේ මොහොතේ ඉක්මන් තීරණ ගැනීමෙන් වළකින්න. දින කිහිපයක් ඉවසා සුබ නැකතකින් නැවත උත්සාහ කිරීම වඩාත් සුදුසුය.';
+      return '$header$outcome\n\n$detail';
+    } else if (l == AppLang.ta) {
+      final header = q.isNotEmpty ? 'கேள்வி: "$q"\n\n' : '';
+      final outcome = isPositive
+          ? '✅ வெற்றி வாய்ப்பு: $score% (சுப பலன்)'
+          : '⚠️ வெற்றி வாய்ப்பு: $score% (சற்று தாமதம் — பொறுமையுடன் செயல்படவும்)';
+      final detail =
+          'தத்கால லக்னத்தில் சந்திரன் $moonHouse-ஆம் வீட்டில் ($moonRashi) மற்றும் குரு $jupHouse-ஆம் வீட்டில் ($jupRashi) உள்ளனர்.';
+      return '$header$outcome\n\n$detail';
+    } else {
+      final header = q.isNotEmpty ? 'Question: "$q"\n\n' : '';
+      final outcome = isPositive
+          ? '✅ Favorable Outcome Score: $score% (Positive Indications)'
+          : '⚠️ Favorable Outcome Score: $score% (Delays / Caution Advised)';
+      final detail = isPositive
+          ? 'In this Thathkala chart, Moon in house $moonHouse ($moonRashi) and Jupiter in house $jupHouse ($jupRashi) indicate steady progress and favorable support for your inquiry.'
+          : 'Moon in house $moonHouse ($moonRashi) and Saturn in house $satHouse suggest temporary obstacles. Wait for an auspicious Hora before taking major action.';
+      return '$header$outcome\n\n$detail';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = widget.lang;
+    final topics = l == AppLang.si
+        ? ['රැකියාව / ව්‍යාපාර', 'විවාහය / සම්බන්ධතා', 'මුදල් / ණය', 'විදේශ ගමන්', 'නැතිවූ දෙයක්']
+        : ['Career / Business', 'Marriage / Love', 'Finance', 'Foreign Travel', 'Lost Item'];
+
     return Column(
       children: [
         _sectionCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
                 children: [
-                  Text('🕒 ${I18n.t(l, 'navThathkala')}',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
-                  ElevatedButton.icon(
-                    onPressed: _loading ? null : _calcNow,
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF5C451), foregroundColor: const Color(0xFF090D1E)),
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: Text(l == AppLang.si ? 'දැන් වේලාවට සාදන්න' : 'Refresh Now'),
+                  Text(
+                    '🕒 ${I18n.t(l, 'navThathkala')}',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _loading ? null : () => _calcChart(useNow: true),
+                    icon: const Icon(Icons.my_location, size: 15),
+                    label: Text(l == AppLang.si ? 'දැන් වේලාව ගන්න' : 'Use Current Time'),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+              Text(
+                l == AppLang.si
+                    ? 'උපන් වේලාව නොදන්නා විට හෝ හදිසි ප්‍රශ්නයකට (ප්‍රශ්න කේන්දරය) පිළිතුරු බැලීමට ඔබේ ප්‍රශ්නය, දිනය, වේලාව සහ ස්ථානය තෝරා පහත බොත්තම ඔබන්න.'
+                    : 'Cast a Horary (Prashna) chart for the exact moment of your question. Enter your question, date, time, and location below.',
+                style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _questionCtrl,
                 decoration: InputDecoration(
-                  hintText: l == AppLang.si ? 'ඔබේ ප්‍රශ්නය මෙහි ලියන්න (විකල්ප)...' : 'Enter your Prashna question (optional)...',
+                  labelText: l == AppLang.si ? 'ඔබේ ප්‍රශ්නය (Prashna Question)' : 'Your Question',
+                  hintText: l == AppLang.si
+                      ? 'උදා: මගේ අලුත් ව්‍යාපාරය සාර්ථක වෙයිද?'
+                      : 'e.g. Will my new venture succeed?',
                   filled: true,
                   fillColor: const Color(0xBF070B19),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: topics
+                    .map(
+                      (t) => ActionChip(
+                        label: Text(t, style: const TextStyle(fontSize: 11.5)),
+                        backgroundColor: const Color(0xFF151C38),
+                        onPressed: () => setState(() => _questionCtrl.text = t),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _selectedDate,
+                        firstDate: DateTime(1950),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) setState(() => _selectedDate = picked);
+                    },
+                    icon: const Icon(Icons.calendar_today, size: 15),
+                    label: Text(
+                      '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: _selectedTime,
+                      );
+                      if (picked != null) setState(() => _selectedTime = picked);
+                    },
+                    icon: const Icon(Icons.access_time, size: 15),
+                    label: Text(
+                      '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}',
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xBF070B19),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x33FFFFFF)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: _placeIdx,
+                        dropdownColor: const Color(0xFF101730),
+                        items: List.generate(
+                          _places.length,
+                          (i) => DropdownMenuItem(
+                            value: i,
+                            child: Text(
+                              l == AppLang.si
+                                  ? '${_places[i]['si']} (${_places[i]['name']})'
+                                  : _places[i]['name'] as String,
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _placeIdx = v);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _loading ? null : () => _calcChart(useNow: false),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF5C451),
+                    foregroundColor: const Color(0xFF090D1E),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(
+                    l == AppLang.si
+                        ? '✨ තත්කාල කේන්දරය සහ පිළිතුර සාදන්න'
+                        : '✨ Generate Thathkala Chart & Answer',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                 ),
               ),
             ],
@@ -93,6 +298,22 @@ class _ThathkalaViewState extends State<ThathkalaView> {
         if (_loading)
           const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
         else if (_chart != null) ...[
+          _sectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '🔮 තත්කාල ප්‍රශ්න පිළිතුර' : '🔮 Thathkala Prashna Answer',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: Color(0xFF6EE7B7)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _buildPrashnaVerdict(_chart!, l),
+                  style: const TextStyle(fontSize: 13.5, height: 1.55),
+                ),
+              ],
+            ),
+          ),
           _sectionCard(
             child: LayoutBuilder(
               builder: (context, constraints) {
