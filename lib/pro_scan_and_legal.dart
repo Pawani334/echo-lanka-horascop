@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'astrology_engine.dart';
 import 'i18n.dart';
 import 'platform_helper.dart';
 
@@ -31,8 +30,8 @@ class _ScanKendaraProViewState extends State<ScanKendaraProView> {
     _proUnlocked = PlatformHelper.getLocalStorage('echo_lanka_pro_scan_unlocked') == 'true';
   }
 
-  Future<void> _pickAndScan() async {
-    final picked = await PlatformHelper.pickImageFile();
+  Future<void> _pickAndScan({bool fromCamera = false}) async {
+    final picked = await PlatformHelper.pickImageFile(fromCamera: fromCamera);
     if (picked == null) return;
     setState(() {
       _fileName = picked['name'];
@@ -145,20 +144,33 @@ class _ScanKendaraProViewState extends State<ScanKendaraProView> {
                 )
               else ...[
                 Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
+                  spacing: 10,
+                  runSpacing: 10,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ElevatedButton.icon(
-                      onPressed: _scanning ? null : _pickAndScan,
+                      onPressed: _scanning ? null : () => _pickAndScan(fromCamera: true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFF5C451),
                         foregroundColor: const Color(0xFF090D1E),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       ),
-                      icon: const Icon(Icons.document_scanner),
+                      icon: const Icon(Icons.camera_alt),
                       label: Text(
-                        l == AppLang.si ? 'වේලා කොලය / පොත Upload & Scan කරන්න' : 'Upload & Scan Kendara Paper',
+                        l == AppLang.si ? 'කැමරාවෙන් Scan කරන්න' : 'Scan with Camera',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _scanning ? null : () => _pickAndScan(fromCamera: false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFFDE68A),
+                        side: const BorderSide(color: Color(0x88F5C451)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                      icon: const Icon(Icons.photo_library),
+                      label: Text(
+                        l == AppLang.si ? 'ගැලරියෙන් තෝරන්න' : 'Choose from Gallery',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -170,7 +182,11 @@ class _ScanKendaraProViewState extends State<ScanKendaraProView> {
                   const SizedBox(height: 12),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(_previewUrl!, height: 180, fit: BoxFit.contain),
+                    child: Image.memory(
+                      Uri.parse(_previewUrl!).data!.contentAsBytes(),
+                      height: 180,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),

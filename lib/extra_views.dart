@@ -700,51 +700,6 @@ class _DailyHoroscopeViewState extends State<DailyHoroscopeView> {
   }
 }
 
-class YearlyForecastView extends StatelessWidget {
-  final AppLang lang;
-  const YearlyForecastView({super.key, required this.lang});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = lang;
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('📅 ${I18n.t(l, 'navYearly')} (2026 – 2027)',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
-          const SizedBox(height: 14),
-          ...List.generate(12, (i) {
-            final rName = I18n.rashis[i][l.name]!;
-            final desc = l == AppLang.si
-                ? '$rName ලග්න හිමියන්ට 2026–2027 වසර තුළ ගුරු හා ශනි ගෝචර බලපෑම අනුව රැකියා උසස්වීම්, ඉඩකඩම්/දේපළ දියුණුව සහ පවුලේ සමගිය වර්ධනය වේ. වසරේ මැද භාගයේදී විදේශ සම්බන්ධතා හා නව ආයෝජන සාර්ථක වේ.'
-                : l == AppLang.ta
-                    ? '$rName ராசிக்காரர்களுக்கு 2026–2027 ஆண்டில் குரு மற்றும் சனி பெயர்ச்சி மூலம் தொழில் வளர்ச்சி, நிதி நிலைத்தன்மை மற்றும் குடும்ப மகிழ்ச்சி உண்டாகும்.'
-                    : 'For $rName, 2026–2027 brings steady Jupiter and Saturn support for career advancement, property stability, and meaningful family milestones.';
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0x0AFFFFFF),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0x22F5C451)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(rName, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
-                  const SizedBox(height: 4),
-                  Text(desc, style: const TextStyle(fontSize: 13, height: 1.45)),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
 class TodayLuckView extends StatefulWidget {
   final AppLang lang;
   const TodayLuckView({super.key, required this.lang});

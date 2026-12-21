@@ -21,7 +21,35 @@ class PlatformHelper {
 
   static String getCurrentUrl() => 'https://pawani334.github.io/echo-lanka-horascop/';
 
-  static Future<Map<String, String>?> pickImageFile() async {
-    return {'name': 'kendara_book_scan.jpg', 'dataUrl': ''};
+  static Future<bool> requestNotificationPermission() async {
+    try {
+      final res = await _channel.invokeMethod<bool>('requestNotificationPermission');
+      return res ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> requestCameraPermission() async {
+    try {
+      final res = await _channel.invokeMethod<bool>('requestCameraPermission');
+      return res ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<Map<String, String>?> pickImageFile({bool fromCamera = false}) async {
+    try {
+      final method = fromCamera ? 'pickImageCamera' : 'pickImageGallery';
+      final res = await _channel.invokeMapMethod<String, dynamic>(method);
+      if (res == null) return null;
+      return {
+        'name': res['name']?.toString() ?? 'kendara_scan.jpg',
+        'dataUrl': res['dataUrl']?.toString() ?? '',
+      };
+    } catch (_) {
+      return null;
+    }
   }
 }

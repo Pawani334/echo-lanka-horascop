@@ -18,6 +18,7 @@ import 'kendara_chart.dart';
 import 'place_search.dart';
 import 'platform_helper.dart';
 import 'pro_scan_and_legal.dart';
+import 'sri_lanka_extras.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -783,6 +784,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   bool _porondamLoading = false;
 
   String _muhurthaEvent = 'house';
+  final _mCustomEventCtrl = TextEditingController();
   final _mNameCtrl = TextEditingController();
   final _mDobCtrl = TextEditingController();
   final _mTobCtrl = TextEditingController();
@@ -835,6 +837,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         _showMandatoryRatingPopup();
       }
       if (!kIsWeb && mounted) {
+        PlatformHelper.requestNotificationPermission();
         _checkHomeAppUpdate();
       }
     });
@@ -1527,6 +1530,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         );
       case 15:
         return ScanKendaraProView(lang: l);
+      case 18:
+        return Litha2027View(lang: l);
+      case 19:
+        return BabyNamingView(lang: l);
+      case 20:
+        return RitualsGuideView(lang: l);
       default:
         if (isWide) {
           return Row(
@@ -1549,7 +1558,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Widget _buildNavSidebar(AppLang l, {bool isDrawer = false}) {
-    Widget navItem(int idx, String emoji, String labelKey, {int badge = 0}) {
+    Widget navItem(int idx, String emoji, String labelKey, {int badge = 0, String? directLabel}) {
       final active = _activeTab == idx;
       return InkWell(
         onTap: () {
@@ -1574,7 +1583,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  I18n.t(l, labelKey),
+                  directLabel ?? I18n.t(l, labelKey),
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: active ? FontWeight.bold : FontWeight.w500,
@@ -1615,6 +1624,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(2, '⭐', 'navMuhurtha'),
         navItem(7, '📅', 'navYearly'),
         navItem(8, '🌟', 'navLuck'),
+        navItem(18, '📜', '', directLabel: l == AppLang.si ? 'ලිත 2027+' : l == AppLang.ta ? 'பஞ்சாங்கம் 2027+' : 'Litha 2027+'),
+        navItem(19, '👶', '', directLabel: l == AppLang.si ? 'දරුවන්ට නම් තැබීම' : l == AppLang.ta ? 'குழந்தை பெயர்' : 'Baby Naming (50)'),
+        navItem(20, '🪔', '', directLabel: l == AppLang.si ? 'උත්සව චාරිත්‍ර' : l == AppLang.ta ? 'சடங்குகள்' : 'Rituals Guide'),
         const Divider(color: Color(0x1FFFFFFF), height: 24),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
@@ -2737,6 +2749,15 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   if (v != null) setState(() => _muhurthaEvent = v);
                 },
               ),
+              const SizedBox(height: 10),
+              _field(
+                l == AppLang.si
+                    ? 'නැතහොත් ඔබේ සුබ කාරණාව මෙහි ටයිප් කරන්න (විකල්ප)'
+                    : l == AppLang.ta
+                        ? 'அல்லது உங்கள் சுப காரியத்தை இங்கே தட்டச்சு செய்க'
+                        : 'Or type your custom auspicious purpose (optional)',
+                _mCustomEventCtrl,
+              ),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -2816,8 +2837,12 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('✨ ${I18n.t(l, 'bestMuhurthaTimes')}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A))),
+                Text(
+                  _mCustomEventCtrl.text.trim().isNotEmpty
+                      ? '✨ ${I18n.t(l, 'bestMuhurthaTimes')} — ${_mCustomEventCtrl.text.trim()}'
+                      : '✨ ${I18n.t(l, 'bestMuhurthaTimes')}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
                 const SizedBox(height: 4),
                 Text(I18n.t(l, 'avoidRahu'), style: const TextStyle(fontSize: 12, color: Color(0xFF6EE7B7))),
                 const SizedBox(height: 14),

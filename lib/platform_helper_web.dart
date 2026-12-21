@@ -37,11 +37,24 @@ class PlatformHelper {
     }
   }
 
-  static Future<Map<String, String>?> pickImageFile() async {
+  static Future<bool> requestNotificationPermission() async {
+    try {
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> requestCameraPermission() async => true;
+
+  static Future<Map<String, String>?> pickImageFile({bool fromCamera = false}) async {
     final completer = Completer<Map<String, String>?>();
     final input = web.HTMLInputElement()
       ..type = 'file'
       ..accept = 'image/*';
+    if (fromCamera) {
+      input.setAttribute('capture', 'environment');
+    }
     input.onChange.listen((_) {
       final files = input.files;
       if (files == null || files.length == 0) {
