@@ -283,8 +283,8 @@ class _Litha2027ViewState extends State<Litha2027View> {
         final utc = DateTime.utc(year, m, d, 12, 0);
         final jd = AstrologyEngine.computeJulianDay(utc);
         final p = AstrologyEngine.getFullPanchangaForDate(DateTime(year, m, d));
-        final tithi = p['tithiIdx'] as int;
-        // Compute exact Sun-Moon elongation around 180 deg
+        final tithi = (p['tithiIdx'] as int?) ?? 1;
+        // Compute closest day to Shukla 15 (Full Moon)
         final diffScore = (tithi - 15).abs().toDouble() + ((jd % 1.0) * 0.01);
         if (diffScore < bestDiff) {
           bestDiff = diffScore;

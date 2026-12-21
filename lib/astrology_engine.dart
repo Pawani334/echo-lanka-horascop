@@ -1464,6 +1464,7 @@ class AstrologyEngine {
     return {
       'varaIdx': sun0,
       'tithi': tithiStr,
+      'tithiIdx': tithiIdx,
       'nakIdx': nakIdx,
       'yogaNum': yogaIdx,
       'karana': karana,
