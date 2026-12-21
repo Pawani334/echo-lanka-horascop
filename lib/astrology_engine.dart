@@ -411,14 +411,22 @@ class AstrologyEngine {
           0.114 * math.sin(2 * f),
     );
 
-    final me = _norm360(357.52911 + 0.98560028 * d) * _deg2rad;
-    final le = _norm360(sunTrop + 180.0) * _deg2rad;
-    final re = 1.00014 - 0.01671 * math.cos(me) - 0.00014 * math.cos(2 * me);
-    final xe = re * math.cos(le);
-    final ye = re * math.sin(le);
+    double geoLon(double jdAt, double n0, double i0, double w0, double a, double e, double m0, double n) {
+      final dAt = jdAt - 2451545.0;
+      final tAt = dAt / 36525.0;
+      final mSunAt = _norm360(357.52911 + 35999.05029 * tAt - 0.0001537 * tAt * tAt) * _deg2rad;
+      final l0SunAt = _norm360(280.46646 + 36000.76983 * tAt + 0.0003032 * tAt * tAt);
+      final cSunAt = (1.914602 - 0.004817 * tAt - 0.000014 * tAt * tAt) * math.sin(mSunAt) +
+          (0.019993 - 0.000101 * tAt) * math.sin(2 * mSunAt) +
+          0.000289 * math.sin(3 * mSunAt);
+      final sunTropAt = _norm360(l0SunAt + cSunAt);
+      final meAt = _norm360(357.52911 + 0.98560028 * dAt) * _deg2rad;
+      final leAt = _norm360(sunTropAt + 180.0) * _deg2rad;
+      final reAt = 1.00014 - 0.01671 * math.cos(meAt) - 0.00014 * math.cos(2 * meAt);
+      final xeAt = reAt * math.cos(leAt);
+      final yeAt = reAt * math.sin(leAt);
 
-    double geoLon(double n0, double i0, double w0, double a, double e, double m0, double n) {
-      final m = _norm360(m0 + n * d) * _deg2rad;
+      final m = _norm360(m0 + n * dAt) * _deg2rad;
       final bigE = m + e * math.sin(m) * (1 + e * math.cos(m));
       final xv = a * (math.cos(bigE) - e);
       final yv = a * math.sqrt(1 - e * e) * math.sin(bigE);
@@ -429,7 +437,14 @@ class AstrologyEngine {
       final iRad = i0 * _deg2rad;
       final xh = r * (math.cos(nRad) * math.cos(v + wRad) - math.sin(nRad) * math.sin(v + wRad) * math.cos(iRad));
       final yh = r * (math.sin(nRad) * math.cos(v + wRad) + math.cos(nRad) * math.sin(v + wRad) * math.cos(iRad));
-      return _norm360(math.atan2(yh - ye, xh - xe) * _rad2deg);
+      return _norm360(math.atan2(yh - yeAt, xh - xeAt) * _rad2deg);
+    }
+
+    Map<String, dynamic> buildBody(double n0, double i0, double w0, double a, double e, double m0, double n) {
+      final lonNow = geoLon(jd, n0, i0, w0, a, e, m0, n);
+      final lonNext = geoLon(jd + 0.5, n0, i0, w0, a, e, m0, n);
+      final delta = _norm360(lonNext - lonNow);
+      return {'tropicalLon': lonNow, 'retrograde': delta > 180.0};
     }
 
     final rahuTrop = _norm360(125.0445479 - 1934.1362891 * t);
@@ -438,15 +453,15 @@ class AstrologyEngine {
     return {
       'Sun': {'tropicalLon': sunTrop, 'retrograde': false},
       'Moon': {'tropicalLon': moonTrop, 'retrograde': false},
-      'Mars': {'tropicalLon': geoLon(49.5574, 1.8497, 286.5016, 1.523688, 0.093405, 18.6021, 0.5240207766), 'retrograde': false},
-      'Mercury': {'tropicalLon': geoLon(48.3313, 7.0047, 29.1241, 0.387098, 0.205635, 168.6562, 4.0923344368), 'retrograde': false},
-      'Jupiter': {'tropicalLon': geoLon(100.4542, 1.303, 273.8777, 5.20256, 0.048498, 19.895, 0.0830853001), 'retrograde': false},
-      'Venus': {'tropicalLon': geoLon(76.6799, 3.3946, 54.891, 0.72333, 0.006773, 48.0052, 1.6021302244), 'retrograde': false},
-      'Saturn': {'tropicalLon': geoLon(113.6634, 2.4886, 339.3939, 9.55475, 0.055546, 316.967, 0.0334442282), 'retrograde': false},
+      'Mars': buildBody(49.5574, 1.8497, 286.5016, 1.523688, 0.093405, 18.6021, 0.5240207766),
+      'Mercury': buildBody(48.3313, 7.0047, 29.1241, 0.387098, 0.205635, 168.6562, 4.0923344368),
+      'Jupiter': buildBody(100.4542, 1.303, 273.8777, 5.20256, 0.048498, 19.895, 0.0830853001),
+      'Venus': buildBody(76.6799, 3.3946, 54.891, 0.72333, 0.006773, 48.0052, 1.6021302244),
+      'Saturn': buildBody(113.6634, 2.4886, 339.3939, 9.55475, 0.055546, 316.967, 0.0334442282),
       'Rahu': {'tropicalLon': rahuTrop, 'retrograde': true},
       'Ketu': {'tropicalLon': ketuTrop, 'retrograde': true},
-      'Uranus': {'tropicalLon': geoLon(74.0005, 0.7733, 96.6612, 19.18171, 0.047318, 142.5905, 0.011725806), 'retrograde': false},
-      'Neptune': {'tropicalLon': geoLon(131.7806, 1.77, 272.8461, 30.05826, 0.008606, 260.2471, 0.005995147), 'retrograde': false},
+      'Uranus': buildBody(74.0005, 0.7733, 96.6612, 19.18171, 0.047318, 142.5905, 0.011725806),
+      'Neptune': buildBody(131.7806, 1.77, 272.8461, 30.05826, 0.008606, 260.2471, 0.005995147),
     };
   }
 
@@ -587,14 +602,18 @@ class AstrologyEngine {
       final end = cursor.add(Duration(hours: (durYears * yearDays * 24).round()));
 
       final antars = <AntarDashaPeriod>[];
-      var aCursor = cursor;
+      var aCursor = i == 0
+          ? cursor.subtract(Duration(hours: (fullY * (1.0 - remFrac) * yearDays * 24).round()))
+          : cursor;
       final mahaIdx = dashaSeq.indexWhere((e) => e['p'] == item['p']);
       for (var j = 0; j < 9; j++) {
         final sub = dashaSeq[(mahaIdx + j) % 9];
         final subY = (fullY * (sub['y'] as int)) / 120.0;
-        final actualSubY = i == 0 ? subY * remFrac : subY;
-        final aEnd = aCursor.add(Duration(hours: (actualSubY * yearDays * 24).round()));
-        antars.add(AntarDashaPeriod(planet: sub['p'] as String, start: aCursor, end: aEnd));
+        final aEnd = aCursor.add(Duration(hours: (subY * yearDays * 24).round()));
+        if (aEnd.isAfter(cursor)) {
+          final clampedStart = aCursor.isBefore(cursor) ? cursor : aCursor;
+          antars.add(AntarDashaPeriod(planet: sub['p'] as String, start: clampedStart, end: aEnd));
+        }
         aCursor = aEnd;
       }
 
