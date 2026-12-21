@@ -308,8 +308,8 @@ class AstrologyEngine {
     final eps = (23.4392911 - (46.815 * t) / 3600.0) * _deg2rad;
     final latRad = lat * _deg2rad;
 
-    final y = -math.cos(lstRad);
-    final x = math.sin(eps) * math.tan(latRad) + math.cos(eps) * math.sin(lstRad);
+    final y = math.cos(lstRad);
+    final x = -(math.sin(eps) * math.tan(latRad) + math.cos(eps) * math.sin(lstRad));
     return _norm360(math.atan2(y, x) * _rad2deg);
   }
 
