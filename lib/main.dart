@@ -419,14 +419,9 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(colors: [Color(0xFFF5C451), Color(0xFFD97706)]),
-            ),
-            child: const Center(child: Text('☸', style: TextStyle(fontSize: 36, color: Color(0xFF090D1E)))),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.asset('assets/logo.png', width: 96, height: 96, fit: BoxFit.cover),
           ),
           const SizedBox(height: 14),
           Container(
@@ -1668,14 +1663,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: const LinearGradient(colors: [Color(0xFFF5C451), Color(0xFFD97706)]),
-                ),
-                child: const Center(child: Text('☸', style: TextStyle(fontSize: 22, color: Color(0xFF090D1E)))),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset('assets/logo.png', width: 48, height: 48, fit: BoxFit.cover),
               ),
               const SizedBox(width: 12),
               Flexible(
