@@ -242,6 +242,8 @@ class Litha2027View extends StatefulWidget {
 
 class _Litha2027ViewState extends State<Litha2027View> {
   int _year = 2027;
+  int _section = 0;
+  int _dailyMonth = 1;
 
   static const _poyaNamesSi = [
     'දුරුතු පුර පසළොස්වක පොහොය',
@@ -358,6 +360,389 @@ class _Litha2027ViewState extends State<Litha2027View> {
     final l = widget.lang;
     final poyas = _computePoyaDaysForYear(_year);
     final ny = _newYearNakath(_year)['rituals']!;
+    final sakaYear = _year - 78;
+    final buddhaYear = _year + 544;
+
+    final sectionLabels = l == AppLang.si
+        ? [
+            '🎊 අවුරුදු නැකැත්',
+            '🌕 පොහොය හා නිවාඩු',
+            '📅 දෛනික පංචාංග ලිත',
+            '🏠 ගෙවල් හා වාස්තු',
+            '💍 විවාහ, ව්‍යාපාර, ගොවිතැන්',
+            '⚠️ මරු දිශාව හා ග්‍රහ මාරු',
+            '🌞 ග්‍රහණ හා ශාන්තිකර්ම',
+          ]
+        : [
+            '🎊 New Year Nakath',
+            '🌕 Poya & Holidays',
+            '📅 Daily Panchanga',
+            '🏠 House & Vasthu',
+            '💍 Marriage & Business',
+            '⚠️ Maru Disha & Transits',
+            '🌞 Eclipses & Remedies',
+          ];
+
+    Widget buildSectionBody() {
+      switch (_section) {
+        case 1:
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '🌕 $_year වසරේ පොහොය දින 12 සහ නිවාඩු' : '🌕 $_year Full Moon Poya Days',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+                const SizedBox(height: 10),
+                ...poyas.map(
+                  (p) => Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x22F5C451)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(child: Text(p['name']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                        const SizedBox(width: 8),
+                        Text(p['date']!, style: const TextStyle(fontSize: 12.5, color: Color(0xFF6EE7B7), fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        case 2:
+          final daysCount = DateTime(_year, _dailyMonth + 1, 0).day;
+          final monthsSi = [
+            'ජනවාරි', 'පෙබරවාරි', 'මාර්තු', 'අප්‍රේල්', 'මැයි', 'ජූනි',
+            'ජූලි', 'අගෝස්තු', 'සැප්තැම්බර්', 'ඔක්තෝබර්', 'නොවැම්බර්', 'දෙසැම්බර්'
+          ];
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                      l == AppLang.si ? '📅 $_year දෛනික පංචාංග වගුව' : '📅 $_year Daily Panchanga Table',
+                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                    ),
+                    DropdownButton<int>(
+                      value: _dailyMonth,
+                      dropdownColor: const Color(0xFF131C3D),
+                      items: List.generate(
+                        12,
+                        (i) => DropdownMenuItem(
+                          value: i + 1,
+                          child: Text(l == AppLang.si ? monthsSi[i] : 'Month ${i + 1}', style: const TextStyle(fontSize: 13)),
+                        ),
+                      ),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _dailyMonth = v);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ...List.generate(daysCount, (idx) {
+                  final d = DateTime(_year, _dailyMonth, idx + 1);
+                  final p = AstrologyEngine.getFullPanchangaForDate(d);
+                  final vara = I18n.varas[p['varaIdx'] as int][l.name] ?? '';
+                  final nak = I18n.nakshatras[p['nakIdx'] as int][l.name] ?? '';
+                  final tithi = p['tithi'] as String;
+                  final rahu = p['rahuKalaya'] as String;
+                  final isPoya = tithi == 'Shukla 15';
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isPoya ? const Color(0x28F5C451) : const Color(0x08FFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: isPoya ? const Color(0xFFF5C451) : const Color(0x1FFFFFFF)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} · $vara',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFFDE68A)),
+                            ),
+                            if (isPoya)
+                              Text(l == AppLang.si ? '🌕 පොහොය' : '🌕 Poya',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7))),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${l == AppLang.si ? "තිථිය" : "Tithi"}: $tithi  |  ${l == AppLang.si ? "නැකැත" : "Nakshatra"}: $nak  |  ${l == AppLang.si ? "රාහු කාලය" : "Rahu"}: $rahu',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          );
+        case 3:
+          final vasthuItems = l == AppLang.si
+              ? [
+                  {
+                    't': '🧱 මුල්ගල් තැබීම හා අත්තිවාරම් කැපීම',
+                    'd': 'සුබ නැකැත්: රෙහෙණ, මුවසිරස, පුෂ, උත්‍රපල්, හත, සිත, සා, අනුර, උත්‍රසල, සුවණ, දෙනට, උත්‍රපුටුප, රේවතී.\nසුබ දින: සඳුදා, බදාදා, බ්‍රහස්පතින්දා, සිකුරාදා.\nවැළකිය යුතු මාස: ඇසළ, බිනර, ඉල් මාසවල වාස්තු කටයුතු පරිස්සමින්.',
+                  },
+                  {
+                    't': '🚪 උළුවහු තැබීම',
+                    'd': 'ප්‍රධාන දොරටුව උතුරට හෝ නැගෙනහිරට මුහුණලා තැබීම ඉතා සුබය. ගුරු හෝ සිකුරු හෝරාවේදී පිත්තල පහන දල්වා තැබිය යුතුය.',
+                  },
+                  {
+                    't': '🏡 වහල ගැසීම හා ගෙවදීම',
+                    'd': 'ගෘහ හිමියාගේ ජන්ම නැකැතට සීහුම් වන පුර පක්ෂයේ දිනයක කිරි ඉතිරවීම ගිනිකොන දිශාව බලා සිදුකරන්න.',
+                  },
+                ]
+              : [
+                  {
+                    't': '🧱 Foundation & Cornerstone Laying',
+                    'd': 'Best Nakshatras: Rohini, Mrigashira, Pushya, Uttara Phalguni, Hasta, Chitra, Swati, Anuradha, Shravana, Revati. Best days: Mon, Wed, Thu, Fri.',
+                  },
+                  {
+                    't': '🚪 Main Door Frame Installation',
+                    'd': 'Place main door facing North or East during Jupiter or Venus Hora.',
+                  },
+                  {
+                    't': '🏡 Roofing & Housewarming (Gevadeema)',
+                    'd': 'Choose a waxing-moon (Shukla Paksha) day matching the homeowner’s birth Nakshatra.',
+                  },
+                ];
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '🏠 $_year ගෙවල් සෑදීමේ හා වාස්තු නැකැත්' : '🏠 $_year House Building & Vasthu Nakath',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+                const SizedBox(height: 10),
+                ...vasthuItems.map(
+                  (v) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x28F5C451)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(v['t']!, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7))),
+                        const SizedBox(height: 4),
+                        Text(v['d']!, style: const TextStyle(fontSize: 13, height: 1.5)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        case 4:
+          final lifeItems = l == AppLang.si
+              ? [
+                  {
+                    't': '💍 විවාහ මංගල නැකැත්',
+                    'd': 'සුබ මාස: මැයි, ජූනි, ජූලි, අගෝස්තු, නොවැම්බර්, දෙසැම්බර්, පෙබරවාරි.\nසුබ නැකැත්: රෙහෙණ, මුවසිරස, මා, උත්‍රපල්, හත, සා, අනුර, මුල, උත්‍රසල, උත්‍රපුටුප, රේවතී.',
+                  },
+                  {
+                    't': '🏪 වෙළඳ ව්‍යාපාර හා ගනුදෙනු ආරම්භය',
+                    'd': 'බදාදා (බුධ), බ්‍රහස්පතින්දා (ගුරු) සහ සිකුරාදා (ශුක්‍ර) දිනවල රෙහෙණ, පුෂ, අස්විද, හත, සුවණ නැකැත් ඉතා ශ්‍රේෂ්ඨ වේ.',
+                  },
+                  {
+                    't': '🌱 ගොවිතැන්, පැළ සිටුවීම හා ළිං කැපීම',
+                    'd': 'පුර පක්ෂයේ සඳුදා හෝ බ්‍රහස්පතින්දා රෙහෙණ, මුවසිරස, පුෂ, හත, අනුර, රේවතී නැකැත්වල පැළ සිටුවීමෙන් ඉහළ අස්වැන්නක් ලැබේ.',
+                  },
+                  {
+                    't': '✈️ විදේශ ගමන් හා නව වාහන පැදවීම',
+                    'd': 'අස්විද, පුනාවස, පුෂ, හත, අනුර, සුවණ, රේවතී නැකැත්වල මරු සිටින දිශාව මඟහැර ගමන් ආරම්භ කරන්න.',
+                  },
+                ]
+              : [
+                  {
+                    't': '💍 Marriage Auspicious Nakshatras',
+                    'd': 'Rohini, Mrigashira, Magha, Uttara Phalguni, Hasta, Swati, Anuradha, Mula, Revati.',
+                  },
+                  {
+                    't': '🏪 Business & Trade Opening',
+                    'd': 'Wednesdays, Thursdays, and Fridays under Pushya, Ashwini, Hasta, Shravana.',
+                  },
+                  {
+                    't': '🌱 Agriculture & Tree Planting',
+                    'd': 'Waxing moon days under Rohini, Pushya, Hasta, Anuradha, Revati.',
+                  },
+                ];
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '💍 $_year විවාහ, ව්‍යාපාර, ගොවිතැන් හා ගමන් නැකැත්' : '💍 $_year Marriage, Business & Travel Nakath',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+                const SizedBox(height: 10),
+                ...lifeItems.map(
+                  (v) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x28F5C451)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(v['t']!, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7))),
+                        const SizedBox(height: 4),
+                        Text(v['d']!, style: const TextStyle(fontSize: 13, height: 1.5)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        case 5:
+          final maruTable = l == AppLang.si
+              ? [
+                  'ඉරිදා: මරු සිටින දිශාව = උතුර | රාහු කාලය = 16:30 – 18:00',
+                  'සඳුදා: මරු සිටින දිශාව = වයඹ | රාහු කාලය = 07:30 – 09:00',
+                  'අඟහරුවාදා: මරු සිටින දිශාව = බටහිර | රාහු කාලය = 15:00 – 16:30',
+                  'බදාදා: මරු සිටින දිශාව = නිරිත | රාහු කාලය = 12:00 – 13:30',
+                  'බ්‍රහස්පතින්දා: මරු සිටින දිශාව = දකුණ | රාහු කාලය = 13:30 – 15:00',
+                  'සිකුරාදා: මරු සිටින දිශාව = ගිනිකොන | රාහු කාලය = 10:30 – 12:00',
+                  'සෙනසුරාදා: මරු සිටින දිශාව = නැගෙනහිර | රාහු කාලය = 09:00 – 10:30',
+                ]
+              : [
+                  'Sunday: Maru North | Rahu 16:30 – 18:00',
+                  'Monday: Maru North-West | Rahu 07:30 – 09:00',
+                  'Tuesday: Maru West | Rahu 15:00 – 16:30',
+                  'Wednesday: Maru South-West | Rahu 12:00 – 13:30',
+                  'Thursday: Maru South | Rahu 13:30 – 15:00',
+                  'Friday: Maru South-East | Rahu 10:30 – 12:00',
+                  'Saturday: Maru East | Rahu 09:00 – 10:30',
+                ];
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '⚠️ මරු සිටින දිශාව, රාහු කාලය හා ග්‍රහ මාරු ($_year)' : '⚠️ Maru Dishava, Rahu Kalaya & Transits ($_year)',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+                const SizedBox(height: 10),
+                ...maruTable.map(
+                  (line) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text('• $line', style: const TextStyle(fontSize: 13, height: 1.45)),
+                  ),
+                ),
+                const Divider(color: Color(0x28FFFFFF), height: 22),
+                Text(
+                  l == AppLang.si
+                      ? '🌍 $_year ප්‍රධාන ග්‍රහ මාරු:\n• ශනි (Saturn): මීන රාශියේ ගමන් කරයි (කුම්භ, මීන, මේෂ ලග්නවලට ඒරාෂ්ටක බලපෑම්).\n• ගුරු (Jupiter): කටක / සිංහ රාශි මාරුව — ධනු, මේෂ, වෘශ්චික ලග්නවලට ඉතා සුබයි.\n• රාහු / කේතු: කුම්භ / සිංහ සහ මකර / කටක අක්ෂය ඔස්සේ ගමන් කරයි.'
+                      : '🌍 $_year Major Transits:\n• Saturn transits Pisces.\n• Jupiter transits Cancer / Leo.\n• Rahu / Ketu shift across Aquarius-Leo / Capricorn-Cancer axis.',
+                  style: const TextStyle(fontSize: 13, height: 1.55, color: Color(0xFF6EE7B7)),
+                ),
+              ],
+            ),
+          );
+        case 6:
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == AppLang.si ? '🌞 $_year ග්‍රහණ හා විශේෂ ශාන්තිකර්ම' : '🌞 $_year Eclipses & Shanthikarma Remedies',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l == AppLang.si
+                      ? '• සූර්ය හා චන්ද්‍ර ග්‍රහණ පවතින දිනවල ගැබිනි මව්වරුන් හා කුඩා දරුවන් පරිස්සම් වීම සාම්ප්‍රදායික සිරිතකි. ග්‍රහණ කාලය තුළ පිරිත් ශ්‍රවණය කිරීම, මෛත්‍රී භාවනාව සහ දන් දීම ඉතා සුබදායක වේ.\n\n'
+                        '• ග්‍රහ අපල සමනය සඳහා නවග්‍රහ පූජා, බෝධි පූජා 7ක් තැබීම, සහ සතියේ දින අනුව අදාළ ග්‍රහයාට දාන මාන දීමෙන් සියලු දෝෂ දුරු වේ.'
+                      : '• During solar and lunar eclipses, chanting Pirith, practicing meditation, and charity bring calm and protection.\n• Perform Navagraha or Bodhi Pooja offerings on your ruling planet’s weekday to harmonize planetary periods.',
+                  style: const TextStyle(fontSize: 13.5, height: 1.6),
+                ),
+              ],
+            ),
+          );
+        default:
+          return _cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1FF5C451),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x55F5C451)),
+                  ),
+                  child: Text(
+                    l == AppLang.si
+                        ? '📜 ශක වර්ෂ $sakaYear | බුද්ධ වර්ෂ $buddhaYear | ක්‍රි.ව. $_year'
+                        : '📜 Saka Year $sakaYear | Buddhist Era $buddhaYear | AD $_year',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A), fontSize: 13.5),
+                  ),
+                ),
+                Text(
+                  l == AppLang.si
+                      ? '🎊 $_year සිංහල හා දෙමළ අලුත් අවුරුදු නැකැත් සීට්ටුව'
+                      : '🎊 $_year Sinhala & Tamil New Year Nakath & Rituals',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7)),
+                ),
+                const SizedBox(height: 12),
+                ...ny.map(
+                  (item) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x28F5C451)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item['title']!, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A), fontSize: 13.5)),
+                        const SizedBox(height: 3),
+                        Text(item['time']!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE2E8F0))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+      }
+    }
 
     return Column(
       children: [
@@ -373,14 +758,14 @@ class _Litha2027ViewState extends State<Litha2027View> {
                 children: [
                   Text(
                     l == AppLang.si
-                        ? '📜 ශ්‍රී ලංකා පංචාංග ලිත ($_year)'
-                        : '📜 Sri Lanka Panchanga Litha ($_year)',
+                        ? '📜 ශ්‍රී ලංකා සුහද පංචාංග ලිත ($_year)'
+                        : '📜 Sri Lanka Suhada Panchanga Litha ($_year)',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
                   ),
                   DropdownButton<int>(
                     value: _year,
                     dropdownColor: const Color(0xFF131C3D),
-                    items: [2027, 2028, 2029, 2030, 2031]
+                    items: [2026, 2027, 2028, 2029, 2030, 2031]
                         .map((y) => DropdownMenuItem(value: y, child: Text('$y', style: const TextStyle(fontWeight: FontWeight.bold))))
                         .toList(),
                     onChanged: (v) {
@@ -389,75 +774,26 @@ class _Litha2027ViewState extends State<Litha2027View> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                l == AppLang.si
-                    ? '2027 සිට ඉදිරියට සිංහල හා දෙමළ අලුත් අවුරුදු ලැබීම් නැකැත්, චාරිත්‍ර, මාස 12 පොහොය දින සහ සුබ නැකැත්.'
-                    : 'Sinhala & Tamil New Year Nakath times, rituals, all 12 Poya days, and auspicious dates from 2027 onwards.',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-              ),
-            ],
-          ),
-        ),
-        _cardBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l == AppLang.si
-                    ? '🎊 $_year සිංහල හා දෙමළ අලුත් අවුරුදු නැකැත් හා චාරිත්‍ර'
-                    : '🎊 $_year Sinhala & Tamil New Year Nakath & Rituals',
-                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF6EE7B7)),
-              ),
-              const SizedBox(height: 12),
-              ...ny.map(
-                (item) => Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0x0AFFFFFF),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x28F5C451)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item['title']!, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFDE68A), fontSize: 13.5)),
-                      const SizedBox(height: 3),
-                      Text(item['time']!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE2E8F0))),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        _cardBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l == AppLang.si ? '🌕 $_year වසරේ පොහොය දින 12' : '🌕 $_year Full Moon Poya Days',
-                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFFFDE68A)),
-              ),
               const SizedBox(height: 10),
-              ...poyas.map(
-                (p) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(child: Text(p['name']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                      const SizedBox(width: 8),
-                      Text(p['date']!, style: const TextStyle(fontSize: 12.5, color: Color(0xFF6EE7B7))),
-                    ],
-                  ),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.generate(sectionLabels.length, (i) {
+                  final active = _section == i;
+                  return ChoiceChip(
+                    label: Text(sectionLabels[i], style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.bold : FontWeight.normal)),
+                    selected: active,
+                    selectedColor: const Color(0xFFF5C451),
+                    labelStyle: TextStyle(color: active ? const Color(0xFF090D1E) : const Color(0xFFE2E8F0)),
+                    backgroundColor: const Color(0xFF151C38),
+                    onSelected: (_) => setState(() => _section = i),
+                  );
+                }),
               ),
             ],
           ),
         ),
+        buildSectionBody(),
       ],
     );
   }
