@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
+import 'account_plan.dart';
 import 'ad_video_widget.dart';
 import 'adsterra_banner.dart';
 import 'astrology_engine.dart';
@@ -143,7 +144,9 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 6;
+  static const int _currentAppVersionCode = 7;
+  String _selectedAccountType =
+      PlatformHelper.getLocalStorage('echo_lanka_pending_account_type') ?? 'individual';
 
   @override
   void initState() {
@@ -463,6 +466,15 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
               child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3))),
             ),
           ],
+          AccountTypeSelectorCard(
+            lang: l,
+            selectedType: _selectedAccountType,
+            onChanged: (val) {
+              setState(() => _selectedAccountType = val);
+              PlatformHelper.setLocalStorage('echo_lanka_pending_account_type', val);
+            },
+          ),
+          const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -824,6 +836,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _chatNotifSub;
   int _lastChatNotifMs = DateTime.now().millisecondsSinceEpoch;
 
+  bool _hasAppUpdate = false;
+  String _updateApkUrl = 'https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk';
+  String _updateVersionName = '';
+  String _updateNotes = '';
+
+  AccountPlanState _plan = const AccountPlanState(type: 'individual', chartCount: 0);
+
   @override
   void initState() {
     super.initState();
@@ -832,15 +851,43 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     _loadSavedCharts();
     _registerUserOnline();
     _listenForChatNotifications();
+    _loadAccountPlan();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && PlatformHelper.getLocalStorage(_ratedKey) != 'true') {
         _showMandatoryRatingPopup();
       }
-      if (!kIsWeb && mounted) {
-        PlatformHelper.requestNotificationPermission();
+      if (mounted) {
+        if (!kIsWeb) {
+          PlatformHelper.requestNotificationPermission();
+        }
         _checkHomeAppUpdate();
       }
     });
+  }
+
+  Future<void> _loadAccountPlan() async {
+    final uid = widget.user?.uid ?? 'guest';
+    final loaded = await AccountPlanService.load(uid);
+    if (!mounted) return;
+    setState(() => _plan = loaded);
+    if (loaded.isBusiness && loaded.isBusinessExpired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showBusinessPaymentDialog(
+          context: context,
+          lang: widget.lang,
+          userId: uid,
+          isExpiredRenewal: loaded.businessPaidAt != null,
+          onActivated: (paidAt) {
+            if (mounted) {
+              setState(() {
+                _plan = AccountPlanState(type: 'business', chartCount: _plan.chartCount, businessPaidAt: paidAt);
+              });
+            }
+          },
+        );
+      });
+    }
   }
 
   @override
@@ -854,7 +901,10 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
       final uri = Uri.parse(
         'https://pawani334.github.io/echo-lanka-horascop/version.json?t=${DateTime.now().millisecondsSinceEpoch}',
       );
-      final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+      final resp = await http.get(
+        uri,
+        headers: {'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache'},
+      ).timeout(const Duration(seconds: 12));
       if (resp.statusCode != 200 || !mounted) return;
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final remoteCode = (data['versionCode'] as num?)?.toInt() ?? 0;
@@ -867,39 +917,57 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             : l == AppLang.ta
                 ? (data['notesTa'] as String? ?? '')
                 : (data['notesEn'] as String? ?? '');
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: const Color(0xFF101730),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: Color(0xFFF5C451)),
-            ),
-            title: Text(
-              l == AppLang.si
-                  ? '🚀 නව යාවත්කාලීනයක් (Update) ඇත!'
-                  : l == AppLang.ta
-                      ? '🚀 புதிய பதிப்பு தயார்!'
-                      : '🚀 New App Update Available!',
-              style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            content: Text('$notes\n\nVersion: ${data['versionName'] ?? ''}', style: const TextStyle(fontSize: 13.5)),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  PlatformHelper.openUrl(apkUrl);
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF137333), foregroundColor: Colors.white),
-                icon: const Icon(Icons.download, size: 17),
-                label: Text(l == AppLang.si ? 'නව අනුවාදය බාගන්න' : 'Download Update'),
-              ),
-            ],
-          ),
-        );
+        setState(() {
+          _hasAppUpdate = true;
+          _updateApkUrl = apkUrl;
+          _updateVersionName = (data['versionName'] as String?) ?? '';
+          _updateNotes = notes;
+        });
+        if (!kIsWeb) {
+          _showUpdateAlertDialog(l);
+        }
       }
     } catch (_) {}
+  }
+
+  void _showUpdateAlertDialog(AppLang l) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101730),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFF5C451)),
+        ),
+        title: Text(
+          l == AppLang.si
+              ? '🚀 නව යාවත්කාලීනයක් (Update) ඇත!'
+              : l == AppLang.ta
+                  ? '🚀 புதிய பதிப்பு தயார்!'
+                  : '🚀 New App Update Available!',
+          style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        content: Text(
+          _hasAppUpdate
+              ? '$_updateNotes\n\nVersion: $_updateVersionName'
+              : (l == AppLang.si ? 'ඔබ දැනටමත් නවතම අනුවාදය භාවිත කරයි!' : 'You are on the latest version!'),
+          style: const TextStyle(fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+          if (_hasAppUpdate)
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                PlatformHelper.openUrl(_updateApkUrl);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF137333), foregroundColor: Colors.white),
+              icon: const Icon(Icons.download, size: 17),
+              label: Text(l == AppLang.si ? 'නව අනුවාදය බාගන්න' : 'Download Update'),
+            ),
+        ],
+      ),
+    );
   }
 
   void _listenForChatNotifications() {
@@ -1088,6 +1156,71 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   }
 
   Future<void> _generate() async {
+    final uid = widget.user?.uid ?? 'guest';
+    if (_plan.isBusiness && _plan.isBusinessExpired) {
+      await showBusinessPaymentDialog(
+        context: context,
+        lang: widget.lang,
+        userId: uid,
+        isExpiredRenewal: _plan.businessPaidAt != null,
+        onActivated: (paidAt) {
+          if (mounted) {
+            setState(() {
+              _plan = AccountPlanState(type: 'business', chartCount: _plan.chartCount, businessPaidAt: paidAt);
+            });
+          }
+        },
+      );
+      return;
+    }
+    if (_plan.isIndividualLimitReached) {
+      final l = widget.lang;
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF101730),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFF5C451)),
+          ),
+          title: Text(
+            l == AppLang.si ? '⚠️ තනි ගිණුම් සීමාව අවසන් (3/3)' : '⚠️ Individual Account Limit Reached (3/3)',
+            style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            l == AppLang.si
+                ? 'තනි ගිණුමකින් (Individual) උපරිම කේන්දර 3ක් පමණක් සෑදිය හැක. Unlimited කේන්දර සෑදීමට ව්‍යාපාරික ගිණුමකට (රු. 2,500/මස) මාරු වන්න.'
+                : 'Individual accounts allow a maximum of 3 horoscopes. Upgrade to a Business Account (Rs. 2,500/month) for unlimited horoscopes.',
+            style: const TextStyle(fontSize: 13.5, height: 1.5),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                showBusinessPaymentDialog(
+                  context: context,
+                  lang: l,
+                  userId: uid,
+                  isExpiredRenewal: false,
+                  onActivated: (paidAt) {
+                    if (mounted) {
+                      setState(() {
+                        _plan = AccountPlanState(type: 'business', chartCount: _plan.chartCount, businessPaidAt: paidAt);
+                      });
+                    }
+                  },
+                );
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF5C451), foregroundColor: const Color(0xFF090D1E)),
+              child: Text(l == AppLang.si ? 'ව්‍යාපාරික ගිණුම ගන්න' : 'Upgrade to Business'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final dob = _dobCtrl.text.trim();
     final tob = _tobCtrl.text.trim();
     if (dob.isEmpty || tob.isEmpty) {
@@ -1135,7 +1268,13 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           SetOptions(merge: true),
         );
       } catch (_) {}
-      if (mounted) setState(() => _chart = res);
+      final newCnt = await AccountPlanService.incrementChartCount(uid, _plan.chartCount);
+      if (mounted) {
+        setState(() {
+          _chart = res;
+          _plan = AccountPlanState(type: _plan.type, chartCount: newCnt, businessPaidAt: _plan.businessPaidAt);
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1677,6 +1816,147 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(13, '🃏', 'navTarot'),
         const Divider(color: Color(0x1FFFFFFF), height: 24),
         navItem(14, '💬', 'navCommunity', badge: _unreadChatCount),
+        InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            _showUpdateAlertDialog(l);
+          },
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                const Text('🚀', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l == AppLang.si ? 'ඇප් අප්ඩේට්' : l == AppLang.ta ? 'செயலி புதுப்பிப்பு' : 'App Update',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Color(0xFFCBD5E1)),
+                  ),
+                ),
+                if (_hasAppUpdate)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotificationBell(AppLang l) {
+    final totalCount = _unreadChatCount + (_hasAppUpdate ? 1 : 0) + (_plan.isBusiness && _plan.isBusinessExpired ? 1 : 0);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton(
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                backgroundColor: const Color(0xFF101730),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: Color(0x55F5C451)),
+                ),
+                title: Text(
+                  l == AppLang.si ? '🔔 දැනුම්දීම් (Notifications)' : '🔔 Notifications',
+                  style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      dense: true,
+                      leading: const Text('💬', style: TextStyle(fontSize: 18)),
+                      title: Text(l == AppLang.si ? 'ප්‍රජා චැට් පණිවිඩ: $_unreadChatCount' : 'Unread Chat Messages: $_unreadChatCount'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        setState(() {
+                          _activeTab = 14;
+                          _unreadChatCount = 0;
+                        });
+                      },
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: const Text('🚀', style: TextStyle(fontSize: 18)),
+                      title: Text(
+                        _hasAppUpdate
+                            ? (l == AppLang.si ? 'නව ඇප් අප්ඩේට් එකක් ඇත!' : 'New App Update Available!')
+                            : (l == AppLang.si ? 'ඇප් අප්ඩේට් නැත (නවතම අනුවාදය)' : 'App is up to date'),
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showUpdateAlertDialog(l);
+                      },
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: Text(_plan.isBusiness ? '🏢' : '👤', style: const TextStyle(fontSize: 18)),
+                      title: Text(
+                        _plan.isBusiness
+                            ? (_plan.isBusinessExpired
+                                ? (l == AppLang.si ? 'ව්‍යාපාරික ගිණුම: කාලසීමාව අවසන්!' : 'Business Plan: Expired!')
+                                : (l == AppLang.si ? 'ව්‍යාපාරික ගිණුම (දින ${_plan.daysRemaining} ඉතිරිය)' : 'Business Plan (${_plan.daysRemaining} days left)'))
+                            : (l == AppLang.si ? 'තනි ගිණුම (${_plan.chartCount}/3 කේන්දර)' : 'Individual Plan (${_plan.chartCount}/3 Charts)'),
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        if (_plan.isBusiness && _plan.isBusinessExpired) {
+                          showBusinessPaymentDialog(
+                            context: context,
+                            lang: l,
+                            userId: widget.user?.uid ?? 'guest',
+                            isExpiredRenewal: _plan.businessPaidAt != null,
+                            onActivated: (paidAt) {
+                              if (mounted) {
+                                setState(() {
+                                  _plan = AccountPlanState(type: 'business', chartCount: _plan.chartCount, businessPaidAt: paidAt);
+                                });
+                              }
+                            },
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+                ],
+              ),
+            );
+          },
+          icon: const Icon(Icons.notifications_active, color: Color(0xFFFDE68A)),
+          tooltip: 'Notifications',
+        ),
+        if (totalCount > 0)
+          Positioned(
+            right: 4,
+            top: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              child: Text(
+                '$totalCount',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -1732,6 +2012,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              _buildNotificationBell(l),
               _LangSwitcher(lang: l, onChanged: widget.onLangChange),
               if (widget.user != null)
                 Container(

@@ -4,14 +4,21 @@ import 'package:flutter/services.dart';
 
 class PayHereButtonWidget extends StatefulWidget {
   final VoidCallback onPaymentCompleted;
-  const PayHereButtonWidget({super.key, required this.onPaymentCompleted});
+  final String payUrl;
+  final String buttonLabel;
+
+  const PayHereButtonWidget({
+    super.key,
+    required this.onPaymentCompleted,
+    this.payUrl = 'https://sandbox.payhere.lk/pay/o31e33951',
+    this.buttonLabel = 'Pay Rs. 400.00 via PayHere',
+  });
 
   @override
   State<PayHereButtonWidget> createState() => _PayHereButtonWidgetState();
 }
 
 class _PayHereButtonWidgetState extends State<PayHereButtonWidget> {
-  static const _payUrl = 'https://sandbox.payhere.lk/pay/o31e33951';
   static const _payChannel = MethodChannel('echo_lanka/payhere');
   bool _opening = false;
 
@@ -31,7 +38,7 @@ class _PayHereButtonWidgetState extends State<PayHereButtonWidget> {
   Future<void> _openAndroidPayHere() async {
     setState(() => _opening = true);
     try {
-      await _payChannel.invokeMethod('openCheckout', {'url': _payUrl});
+      await _payChannel.invokeMethod('openCheckout', {'url': widget.payUrl});
     } catch (_) {
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -57,9 +64,9 @@ class _PayHereButtonWidgetState extends State<PayHereButtonWidget> {
                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
               )
             : const Icon(Icons.credit_card, size: 20),
-        label: const Text(
-          'Pay Rs. 400.00 via PayHere',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        label: Text(
+          widget.buttonLabel,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
       ),
     );
