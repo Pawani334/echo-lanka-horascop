@@ -808,6 +808,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   int get _totalShares => _waShares + _fbShares + _ttShares + _xShares + _igShares;
   bool get _pdfUnlocked => _waShares >= 4 && _fbShares >= 3 && _ttShares >= 3 && _totalShares >= 10;
   bool _remediesUnlocked = false;
+  bool _rajaYogaUnlocked = false;
   double _selectedTz = 5.5;
 
   String get _storageKey => 'echo_lanka_saved_${widget.user?.uid ?? "guest"}';
@@ -1419,6 +1420,41 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                         child: Column(
                           children: [
                             _buildTopBar(l, showMenuBtn: !isWide),
+                            const SizedBox(height: 12),
+                            _RajaYogaZoomBanner(
+                              lang: l,
+                              unlocked: _rajaYogaUnlocked,
+                              onTap: () async {
+                                final uid = widget.user?.uid ?? 'guest';
+                                final paid = _rajaYogaUnlocked ||
+                                    PlatformHelper.getLocalStorage('echo_lanka_rajayoga_paid_$uid') == 'true';
+                                if (paid) {
+                                  setState(() {
+                                    _rajaYogaUnlocked = true;
+                                    _activeTab = 0;
+                                  });
+                                  return;
+                                }
+                                if (_chart == null) {
+                                  await _generate();
+                                }
+                                if (!mounted || _chart == null) return;
+                                await showRajaYogaPayDialog(
+                                  context: this.context,
+                                  chart: _chart!,
+                                  lang: l,
+                                  userId: uid,
+                                  onUnlocked: () {
+                                    if (mounted) {
+                                      setState(() {
+                                        _rajaYogaUnlocked = true;
+                                        _activeTab = 0;
+                                      });
+                                    }
+                                  },
+                                );
+                              },
+                            ),
                             const SizedBox(height: 16),
                             _buildActiveSection(l, isWide),
                             const SizedBox(height: 12),
@@ -2294,6 +2330,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
           chart: c,
           lang: l,
           userId: widget.user?.uid ?? 'guest',
+          externalUnlocked: _rajaYogaUnlocked,
+          onUnlocked: () => setState(() => _rajaYogaUnlocked = true),
         ),
         _card(
           child: Column(
@@ -3604,6 +3642,100 @@ class _LangSwitcher extends StatelessWidget {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: active ? const Color(0xFF0B1022) : const Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RajaYogaZoomBanner extends StatefulWidget {
+  final AppLang lang;
+  final bool unlocked;
+  final VoidCallback onTap;
+
+  const _RajaYogaZoomBanner({
+    required this.lang,
+    required this.unlocked,
+    required this.onTap,
+  });
+
+  @override
+  State<_RajaYogaZoomBanner> createState() => _RajaYogaZoomBannerState();
+}
+
+class _RajaYogaZoomBannerState extends State<_RajaYogaZoomBanner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+    _scale = Tween<double>(begin: 0.96, end: 1.035).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.lang;
+    final label = widget.unlocked
+        ? (l == AppLang.si
+            ? '👑 ඔබේ රාජයෝග සම්පූර්ණ විග්‍රහය බලන්න ✔'
+            : l == AppLang.ta
+                ? '👑 உங்கள் ராஜயோக முழு விளக்கத்தைப் பார்க்கவும் ✔'
+                : '👑 View Your Unlocked Raja Yoga Report ✔')
+        : (l == AppLang.si
+            ? '👑 ඔබේ කේන්දරයේ රාජයෝග බලන්න — රු. 400.00 (Pay & Unlock)'
+            : l == AppLang.ta
+                ? '👑 உங்கள் ராஜயோகங்களைப் பார்க்கவும் — ரூ. 400.00'
+                : '👑 Discover Your Raja Yogas — Rs. 400.00 (Pay & Unlock)');
+
+    return Center(
+      child: ScaleTransition(
+        scale: _scale,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFDE68A), Color(0xFFF5C451), Color(0xFFD97706)],
+                ),
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66F5C451),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                  ),
+                ],
+                border: Border.all(color: const Color(0xFFFFFBEB), width: 1.2),
+              ),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF090D1E),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+            ),
           ),
         ),
       ),
