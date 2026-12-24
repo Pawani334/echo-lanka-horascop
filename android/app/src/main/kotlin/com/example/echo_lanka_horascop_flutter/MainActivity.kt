@@ -49,9 +49,11 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        try {
-            MobileAds.initialize(this) {}
-        } catch (_: Throwable) {}
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                MobileAds.initialize(this) {}
+            } catch (_: Throwable) {}
+        }
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/adsterra_banner",
             AdsterraBannerViewFactory()
@@ -217,55 +219,66 @@ class AdsterraBannerViewFactory : PlatformViewFactory(StandardMessageCodec.INSTA
 
 @SuppressLint("SetJavaScriptEnabled")
 class AdsterraBannerPlatformView(context: Context) : PlatformView {
-    private val webView: WebView = WebView(context).apply {
-        setBackgroundColor(Color.TRANSPARENT)
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val url = request?.url?.toString() ?: return false
-                if (url.startsWith("http://") || url.startsWith("https://")) {
-                    if (!url.contains("bauval.org") && !url.contains("pawani334.github.io")) {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(intent)
-                            return true
-                        } catch (_: Exception) {}
+    private val container: android.widget.FrameLayout = android.widget.FrameLayout(context)
+    private var webView: WebView? = null
+
+    init {
+        try {
+            val wv = WebView(context).apply {
+                setBackgroundColor(Color.TRANSPARENT)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString() ?: return false
+                        if (url.startsWith("http://") || url.startsWith("https://")) {
+                            if (!url.contains("bauval.org") && !url.contains("pawani334.github.io")) {
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                    return true
+                                } catch (_: Exception) {}
+                            }
+                        }
+                        return false
                     }
                 }
-                return false
+                val html = """
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                      <script data-cfasync="false" src="https://bauval.org/14/d73776293a910f4363ce6672eb461d7c"></script>
+                    </head>
+                    <body style="margin:0;padding:0;background:transparent;display:flex;justify-content:center;align-items:center;">
+                      <script>
+                        atOptions = {
+                          'key' : '4545cb7cf7c81b17eac0122aed86c562',
+                          'format' : 'iframe',
+                          'height' : 300,
+                          'width' : 160,
+                          'params' : {}
+                        };
+                      </script>
+                      <script data-cfasync="false" src="https://bauval.org/22/4545cb7cf7c81b17eac0122aed86c562"></script>
+                    </body>
+                    </html>
+                """.trimIndent()
+                loadDataWithBaseURL("https://pawani334.github.io/echo-lanka-horascop/", html, "text/html", "utf-8", null)
             }
-        }
-        val html = """
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <script data-cfasync="false" src="https://bauval.org/14/d73776293a910f4363ce6672eb461d7c"></script>
-            </head>
-            <body style="margin:0;padding:0;background:transparent;display:flex;justify-content:center;align-items:center;">
-              <script>
-                atOptions = {
-                  'key' : '4545cb7cf7c81b17eac0122aed86c562',
-                  'format' : 'iframe',
-                  'height' : 300,
-                  'width' : 160,
-                  'params' : {}
-                };
-              </script>
-              <script data-cfasync="false" src="https://bauval.org/22/4545cb7cf7c81b17eac0122aed86c562"></script>
-            </body>
-            </html>
-        """.trimIndent()
-        loadDataWithBaseURL("https://pawani334.github.io/echo-lanka-horascop/", html, "text/html", "utf-8", null)
+            webView = wv
+            container.addView(wv)
+        } catch (_: Throwable) {}
     }
 
-    override fun getView(): View = webView
+    override fun getView(): View = container
 
     override fun dispose() {
-        webView.destroy()
+        try {
+            webView?.destroy()
+        } catch (_: Throwable) {}
     }
 }
 
