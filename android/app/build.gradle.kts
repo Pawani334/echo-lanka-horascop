@@ -54,7 +54,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-dependencies {
-    implementation("com.google.android.gms:play-services-ads:23.6.0")
-}

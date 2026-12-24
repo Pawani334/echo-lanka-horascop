@@ -24,10 +24,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.MobileAds
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -49,18 +45,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            try {
-                MobileAds.initialize(this) {}
-            } catch (_: Throwable) {}
-        }
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/adsterra_banner",
             AdsterraBannerViewFactory()
-        )
-        flutterEngine.platformViewsController.registry.registerViewFactory(
-            "echo_lanka/admob_banner",
-            AdMobBannerViewFactory()
         )
         val payChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/payhere")
         payChannel.setMethodCallHandler { call, result ->
@@ -278,37 +265,6 @@ class AdsterraBannerPlatformView(context: Context) : PlatformView {
     override fun dispose() {
         try {
             webView?.destroy()
-        } catch (_: Throwable) {}
-    }
-}
-
-class AdMobBannerViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
-    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
-        return AdMobBannerPlatformView(context)
-    }
-}
-
-class AdMobBannerPlatformView(context: Context) : PlatformView {
-    private val container: android.widget.FrameLayout = android.widget.FrameLayout(context)
-    private var adView: AdView? = null
-
-    init {
-        try {
-            val av = AdView(context).apply {
-                setAdSize(AdSize.BANNER)
-                adUnitId = "ca-app-pub-1307573715531928/2832282396"
-                loadAd(AdRequest.Builder().build())
-            }
-            adView = av
-            container.addView(av)
-        } catch (_: Throwable) {}
-    }
-
-    override fun getView(): View = container
-
-    override fun dispose() {
-        try {
-            adView?.destroy()
         } catch (_: Throwable) {}
     }
 }
