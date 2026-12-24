@@ -49,7 +49,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MobileAds.initialize(this) {}
+        try {
+            MobileAds.initialize(this) {}
+        } catch (_: Throwable) {}
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/adsterra_banner",
             AdsterraBannerViewFactory()
@@ -274,16 +276,27 @@ class AdMobBannerViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE
 }
 
 class AdMobBannerPlatformView(context: Context) : PlatformView {
-    private val adView: AdView = AdView(context).apply {
-        setAdSize(AdSize.BANNER)
-        adUnitId = "ca-app-pub-1307573715531928/2832282396"
-        loadAd(AdRequest.Builder().build())
+    private val container: android.widget.FrameLayout = android.widget.FrameLayout(context)
+    private var adView: AdView? = null
+
+    init {
+        try {
+            val av = AdView(context).apply {
+                setAdSize(AdSize.BANNER)
+                adUnitId = "ca-app-pub-1307573715531928/2832282396"
+                loadAd(AdRequest.Builder().build())
+            }
+            adView = av
+            container.addView(av)
+        } catch (_: Throwable) {}
     }
 
-    override fun getView(): View = adView
+    override fun getView(): View = container
 
     override fun dispose() {
-        adView.destroy()
+        try {
+            adView?.destroy()
+        } catch (_: Throwable) {}
     }
 }
 
