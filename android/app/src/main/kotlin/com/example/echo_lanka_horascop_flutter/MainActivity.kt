@@ -3,6 +3,7 @@ package com.example.echo_lanka_horascop_flutter
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,6 +15,9 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -54,9 +58,10 @@ class MainActivity : FlutterActivity() {
             "echo_lanka/admob_banner",
             AdMobBannerViewFactory()
         )
+        val payChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/payhere")
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/payhere_button",
-            PayHereButtonViewFactory()
+            PayHereButtonViewFactory(this, payChannel)
         )
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/launcher")
             .setMethodCallHandler { call, result ->
@@ -273,29 +278,122 @@ class AdMobBannerPlatformView(context: Context) : PlatformView {
     }
 }
 
-class PayHereButtonViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+class PayHereButtonViewFactory(
+    private val activity: Activity,
+    private val payChannel: MethodChannel
+) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
-        return PayHereButtonPlatformView(context)
+        return PayHereButtonPlatformView(activity, payChannel)
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-class PayHereButtonPlatformView(context: Context) : PlatformView {
-    private val webView: WebView = WebView(context).apply {
+class PayHereButtonPlatformView(
+    private val activity: Activity,
+    private val payChannel: MethodChannel
+) : PlatformView {
+
+    inner class PayHereJsBridge(private val dialogToClose: Dialog?) {
+        @JavascriptInterface
+        fun onCompleted() {
+            activity.runOnUiThread {
+                dialogToClose?.dismiss()
+                payChannel.invokeMethod("onPaymentCompleted", null)
+            }
+        }
+    }
+
+    private fun openCheckoutDialog(checkoutUrl: String) {
+        activity.runOnUiThread {
+            val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+            val dlgWebView = WebView(activity).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                settings.setSupportMultipleWindows(true)
+                addJavascriptInterface(PayHereJsBridge(dialog), "EchoPayHereBridge")
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString() ?: return false
+                        if (url.contains("status_code=2") ||
+                            url.contains("payhere=success") ||
+                            url.contains("pawani334.github.io/echo-lanka-horascop")
+                        ) {
+                            dialog.dismiss()
+                            payChannel.invokeMethod("onPaymentCompleted", null)
+                            return true
+                        }
+                        return false
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        if (url != null && (url.contains("status_code=2") || url.contains("payhere=success"))) {
+                            dialog.dismiss()
+                            payChannel.invokeMethod("onPaymentCompleted", null)
+                            return
+                        }
+                        view?.evaluateJavascript(
+                            """
+                            (function() {
+                              if (window.payhere) {
+                                var prev = window.payhere.onCompleted;
+                                window.payhere.onCompleted = function(orderId) {
+                                  if (typeof prev === 'function') prev(orderId);
+                                  if (window.EchoPayHereBridge) EchoPayHereBridge.onCompleted();
+                                };
+                              }
+                            })();
+                            """.trimIndent(),
+                            null
+                        )
+                    }
+                }
+                loadUrl(checkoutUrl)
+            }
+            dialog.setContentView(
+                dlgWebView,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+            dialog.show()
+        }
+    }
+
+    private val webView: WebView = WebView(activity).apply {
         setBackgroundColor(Color.TRANSPARENT)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.setSupportMultipleWindows(true)
+        addJavascriptInterface(PayHereJsBridge(null), "EchoPayHereBridge")
+        webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                val tempWebView = WebView(activity)
+                tempWebView.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                        val targetUrl = req?.url?.toString() ?: return false
+                        openCheckoutDialog(targetUrl)
+                        return true
+                    }
+                }
+                transport.webView = tempWebView
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
                 if (url.startsWith("https://sandbox.payhere.lk") || url.startsWith("https://www.payhere.lk")) {
-                    try {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(intent)
-                        return true
-                    } catch (_: Exception) {}
+                    openCheckoutDialog(url)
+                    return true
                 }
                 return false
             }
@@ -307,6 +405,19 @@ class PayHereButtonPlatformView(context: Context) : PlatformView {
             <body style="margin:0;padding:8px 0;background:transparent;display:flex;justify-content:center;align-items:center;">
               <div id="payhere-form" data-pay-id="o31e33951" data-type="SANDBOX" data-merchant-id="1240234"></div>
               <script src="https://sandbox.payhere.lk/payhere.pay.button.js" id="payhere-button"></script>
+              <script>
+                (function hookPayHere() {
+                  if (window.payhere) {
+                    var prev = window.payhere.onCompleted;
+                    window.payhere.onCompleted = function(orderId) {
+                      if (typeof prev === 'function') prev(orderId);
+                      if (window.EchoPayHereBridge) EchoPayHereBridge.onCompleted();
+                    };
+                  } else {
+                    setTimeout(hookPayHere, 400);
+                  }
+                })();
+              </script>
             </body>
             </html>
         """.trimIndent()

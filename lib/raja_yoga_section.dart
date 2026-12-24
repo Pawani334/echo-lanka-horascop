@@ -304,18 +304,7 @@ class _RajaYogaSectionState extends State<RajaYogaSection> {
                     style: const TextStyle(fontSize: 13.5, height: 1.5, color: Color(0xFFE2E8F0)),
                   ),
                   const SizedBox(height: 14),
-                  const PayHereButtonWidget(),
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: _markUnlocked,
-                    icon: const Icon(Icons.verified_outlined, size: 16, color: Color(0xFF6EE7B7)),
-                    label: Text(
-                      l == AppLang.si
-                          ? 'ගෙවීම සම්පූර්ණයි — රාජයෝග විස්තරය බලන්න'
-                          : 'Payment Completed — Unlock Raja Yoga Report',
-                      style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 12.5, fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  PayHereButtonWidget(onPaymentCompleted: _markUnlocked),
                 ],
               ),
             ),
