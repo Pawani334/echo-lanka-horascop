@@ -59,6 +59,15 @@ class MainActivity : FlutterActivity() {
             AdMobBannerViewFactory()
         )
         val payChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/payhere")
+        payChannel.setMethodCallHandler { call, result ->
+            if (call.method == "openCheckout") {
+                val url = call.argument<String>("url") ?: "https://sandbox.payhere.lk/pay/o31e33951"
+                PayHereCheckoutHelper.open(this, payChannel, url)
+                result.success(true)
+            } else {
+                result.notImplemented()
+            }
+        }
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/payhere_button",
             PayHereButtonViewFactory(this, payChannel)
@@ -275,6 +284,84 @@ class AdMobBannerPlatformView(context: Context) : PlatformView {
 
     override fun dispose() {
         adView.destroy()
+    }
+}
+
+object PayHereCheckoutHelper {
+    @SuppressLint("SetJavaScriptEnabled")
+    fun open(activity: Activity, payChannel: MethodChannel, checkoutUrl: String) {
+        activity.runOnUiThread {
+            val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+            val root = android.widget.LinearLayout(activity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(Color.parseColor("#0B0E1D"))
+            }
+            val topBar = android.widget.LinearLayout(activity).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                setBackgroundColor(Color.parseColor("#101730"))
+                setPadding(24, 18, 24, 18)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val title = android.widget.TextView(activity).apply {
+                text = "PayHere Secure Payment — Rs. 400.00"
+                setTextColor(Color.parseColor("#FDE68A"))
+                textSize = 15f
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val closeBtn = android.widget.Button(activity).apply {
+                text = "✕"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnClickListener { dialog.dismiss() }
+            }
+            topBar.addView(title)
+            topBar.addView(closeBtn)
+
+            val dlgWebView = WebView(activity).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                settings.setSupportMultipleWindows(true)
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    private fun isSuccessUrl(url: String?): Boolean {
+                        if (url == null) return false
+                        return url.contains("status_code=2") ||
+                            url.contains("payhere=success") ||
+                            url.contains("pawani334.github.io") ||
+                            url.contains("pawani281334.github.io") ||
+                            url.contains("/pay/success")
+                    }
+
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString()
+                        if (isSuccessUrl(url)) {
+                            dialog.dismiss()
+                            payChannel.invokeMethod("onPaymentCompleted", null)
+                            return true
+                        }
+                        return false
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        if (isSuccessUrl(url)) {
+                            dialog.dismiss()
+                            payChannel.invokeMethod("onPaymentCompleted", null)
+                        }
+                    }
+                }
+                loadUrl(checkoutUrl)
+            }
+            root.addView(topBar)
+            root.addView(dlgWebView)
+            dialog.setContentView(
+                root,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+            dialog.show()
+        }
     }
 }
 
