@@ -19,6 +19,7 @@ import 'kendara_chart.dart';
 import 'place_search.dart';
 import 'platform_helper.dart';
 import 'pro_scan_and_legal.dart';
+import 'raja_yoga_section.dart';
 import 'sri_lanka_extras.dart';
 
 Future<void> main() async {
@@ -2288,6 +2289,11 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               }),
             ],
           ),
+        ),
+        RajaYogaSection(
+          chart: c,
+          lang: l,
+          userId: widget.user?.uid ?? 'guest',
         ),
         _card(
           child: Column(

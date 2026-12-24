@@ -20,6 +20,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -41,9 +45,18 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MobileAds.initialize(this) {}
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "echo_lanka/adsterra_banner",
             AdsterraBannerViewFactory()
+        )
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "echo_lanka/admob_banner",
+            AdMobBannerViewFactory()
+        )
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "echo_lanka/payhere_button",
+            PayHereButtonViewFactory()
         )
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/launcher")
             .setMethodCallHandler { call, result ->
@@ -227,6 +240,73 @@ class AdsterraBannerPlatformView(context: Context) : PlatformView {
                 };
               </script>
               <script data-cfasync="false" src="https://bauval.org/22/4545cb7cf7c81b17eac0122aed86c562"></script>
+            </body>
+            </html>
+        """.trimIndent()
+        loadDataWithBaseURL("https://pawani334.github.io/echo-lanka-horascop/", html, "text/html", "utf-8", null)
+    }
+
+    override fun getView(): View = webView
+
+    override fun dispose() {
+        webView.destroy()
+    }
+}
+
+class AdMobBannerViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+        return AdMobBannerPlatformView(context)
+    }
+}
+
+class AdMobBannerPlatformView(context: Context) : PlatformView {
+    private val adView: AdView = AdView(context).apply {
+        setAdSize(AdSize.BANNER)
+        adUnitId = "ca-app-pub-1307573715531928/2832282396"
+        loadAd(AdRequest.Builder().build())
+    }
+
+    override fun getView(): View = adView
+
+    override fun dispose() {
+        adView.destroy()
+    }
+}
+
+class PayHereButtonViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+        return PayHereButtonPlatformView(context)
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+class PayHereButtonPlatformView(context: Context) : PlatformView {
+    private val webView: WebView = WebView(context).apply {
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return false
+                if (url.startsWith("https://sandbox.payhere.lk") || url.startsWith("https://www.payhere.lk")) {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
+                        return true
+                    } catch (_: Exception) {}
+                }
+                return false
+            }
+        }
+        val html = """
+            <!DOCTYPE html>
+            <html>
+            <head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+            <body style="margin:0;padding:8px 0;background:transparent;display:flex;justify-content:center;align-items:center;">
+              <div id="payhere-form" data-pay-id="o31e33951" data-type="SANDBOX" data-merchant-id="1240234"></div>
+              <script src="https://sandbox.payhere.lk/payhere.pay.button.js" id="payhere-button"></script>
             </body>
             </html>
         """.trimIndent()
