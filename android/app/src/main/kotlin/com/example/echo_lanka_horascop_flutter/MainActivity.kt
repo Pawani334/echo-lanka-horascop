@@ -1,20 +1,31 @@
 package com.example.echo_lanka_horascop_flutter
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.View
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.ByteArrayOutputStream
 
 class MainActivity : FlutterActivity() {
@@ -30,6 +41,10 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "echo_lanka/adsterra_banner",
+            AdsterraBannerViewFactory()
+        )
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/launcher")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -162,5 +177,65 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             res.success(null)
         }
+    }
+}
+
+class AdsterraBannerViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+        return AdsterraBannerPlatformView(context)
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+class AdsterraBannerPlatformView(context: Context) : PlatformView {
+    private val webView: WebView = WebView(context).apply {
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return false
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    if (!url.contains("bauval.org") && !url.contains("pawani334.github.io")) {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                            return true
+                        } catch (_: Exception) {}
+                    }
+                }
+                return false
+            }
+        }
+        val html = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <script data-cfasync="false" src="https://bauval.org/14/d73776293a910f4363ce6672eb461d7c"></script>
+            </head>
+            <body style="margin:0;padding:0;background:transparent;display:flex;justify-content:center;align-items:center;">
+              <script>
+                atOptions = {
+                  'key' : '4545cb7cf7c81b17eac0122aed86c562',
+                  'format' : 'iframe',
+                  'height' : 300,
+                  'width' : 160,
+                  'params' : {}
+                };
+              </script>
+              <script data-cfasync="false" src="https://bauval.org/22/4545cb7cf7c81b17eac0122aed86c562"></script>
+            </body>
+            </html>
+        """.trimIndent()
+        loadDataWithBaseURL("https://pawani334.github.io/echo-lanka-horascop/", html, "text/html", "utf-8", null)
+    }
+
+    override fun getView(): View = webView
+
+    override fun dispose() {
+        webView.destroy()
     }
 }

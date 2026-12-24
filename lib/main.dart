@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import 'ad_video_widget.dart';
+import 'adsterra_banner.dart';
 import 'astrology_engine.dart';
 import 'community_chat.dart';
 import 'extra_views.dart';
@@ -627,7 +628,9 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                           rightAstroPanel,
                         ],
                       ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 18),
+                    const Center(child: AdsterraBanner()),
+                    const SizedBox(height: 16),
                     _LegalLinksRow(lang: l),
                   ],
                 ),
@@ -1419,6 +1422,8 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                             _buildActiveSection(l, isWide),
                             const SizedBox(height: 12),
                             _buildRatingCard(l),
+                            const SizedBox(height: 12),
+                            const Center(child: AdsterraBanner()),
                             const SizedBox(height: 12),
                             _LegalLinksRow(lang: l),
                           ],

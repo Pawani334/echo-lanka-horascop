@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'astrology_engine.dart';
 import 'i18n.dart';
+import 'place_search.dart';
 
 Widget _cardBox({required Widget child}) {
   return Container(
@@ -813,21 +814,23 @@ class BabyNamingView extends StatefulWidget {
 class _BabyNamingViewState extends State<BabyNamingView> {
   DateTime _dob = DateTime.now();
   TimeOfDay _tob = const TimeOfDay(hour: 8, minute: 30);
-  int _placeIdx = 0;
+  final _placeCtrl = TextEditingController(text: 'Colombo, Sri Lanka');
+  final _latCtrl = TextEditingController(text: '6.9271');
+  final _lonCtrl = TextEditingController(text: '79.8612');
+  final _tzCtrl = TextEditingController(text: '5.5');
   String _gender = 'boy';
   String _country = 'Sri Lanka';
   HoroscopeResult? _chart;
   bool _loading = false;
 
-  static const _places = [
-    {'name': 'Colombo, Sri Lanka', 'si': 'කොළඹ', 'lat': 6.9271, 'lon': 79.8612, 'tz': 5.5},
-    {'name': 'Kandy, Sri Lanka', 'si': 'මහනුවර', 'lat': 7.2906, 'lon': 80.6337, 'tz': 5.5},
-    {'name': 'Galle, Sri Lanka', 'si': 'ගාල්ල', 'lat': 6.0535, 'lon': 80.2210, 'tz': 5.5},
-    {'name': 'London, UK', 'si': 'ලන්ඩන් (UK)', 'lat': 51.5074, 'lon': -0.1278, 'tz': 0.0},
-    {'name': 'Melbourne, Australia', 'si': 'මෙල්බර්න් (AU)', 'lat': -37.8136, 'lon': 144.9631, 'tz': 10.0},
-    {'name': 'Chennai, India', 'si': 'චෙන්නායි (India)', 'lat': 13.0827, 'lon': 80.2707, 'tz': 5.5},
-    {'name': 'Dubai, UAE', 'si': 'ඩුබායි (UAE)', 'lat': 25.2048, 'lon': 55.2708, 'tz': 4.0},
-  ];
+  @override
+  void dispose() {
+    _placeCtrl.dispose();
+    _latCtrl.dispose();
+    _lonCtrl.dispose();
+    _tzCtrl.dispose();
+    super.dispose();
+  }
 
   static const _countries = [
     'Sri Lanka',
@@ -868,17 +871,22 @@ class _BabyNamingViewState extends State<BabyNamingView> {
 
   Future<void> _generate() async {
     setState(() => _loading = true);
-    final p = _places[_placeIdx];
     final dobStr = '${_dob.year}-${_dob.month.toString().padLeft(2, '0')}-${_dob.day.toString().padLeft(2, '0')}';
     final tobStr = '${_tob.hour.toString().padLeft(2, '0')}:${_tob.minute.toString().padLeft(2, '0')}';
+    final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9271;
+    final lon = double.tryParse(_lonCtrl.text.trim()) ?? 79.8612;
+    var tz = double.tryParse(_tzCtrl.text.trim()) ?? 5.5;
+    if (AstrologyEngine.isSriLankaCoord(lat, lon)) {
+      tz = AstrologyEngine.getSriLankaHistoricalTz(dobStr, tobStr).tz;
+    }
     final res = await AstrologyEngine.calculate(
       name: 'Baby Naming',
       dob: dobStr,
       tob: tobStr,
-      placeName: p['name'] as String,
-      lat: p['lat'] as double,
-      lon: p['lon'] as double,
-      tz: p['tz'] as double,
+      placeName: _placeCtrl.text.trim().isEmpty ? 'Colombo, Sri Lanka' : _placeCtrl.text.trim(),
+      lat: lat,
+      lon: lon,
+      tz: tz,
     );
     if (mounted) setState(() { _chart = res; _loading = false; });
   }
@@ -1028,15 +1036,6 @@ class _BabyNamingViewState extends State<BabyNamingView> {
                     icon: const Icon(Icons.access_time, size: 15),
                     label: Text('${_tob.hour.toString().padLeft(2, '0')}:${_tob.minute.toString().padLeft(2, '0')}'),
                   ),
-                  DropdownButton<int>(
-                    value: _placeIdx,
-                    dropdownColor: const Color(0xFF131C3D),
-                    items: List.generate(
-                      _places.length,
-                      (i) => DropdownMenuItem(value: i, child: Text(_places[i]['si'] as String, style: const TextStyle(fontSize: 12.5))),
-                    ),
-                    onChanged: (v) { if (v != null) setState(() => _placeIdx = v); },
-                  ),
                   DropdownButton<String>(
                     value: _gender,
                     dropdownColor: const Color(0xFF131C3D),
@@ -1053,6 +1052,17 @@ class _BabyNamingViewState extends State<BabyNamingView> {
                     onChanged: (v) { if (v != null) setState(() => _country = v); },
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              PlaceSearchField(
+                lang: l,
+                label: l == AppLang.si
+                    ? 'උපන් ස්ථානය (රෝහල / නගරය / ගම සර්ච් කරන්න)'
+                    : 'Birth Place (Search Hospital / City / Village)',
+                placeCtrl: _placeCtrl,
+                latCtrl: _latCtrl,
+                lonCtrl: _lonCtrl,
+                tzCtrl: _tzCtrl,
               ),
               const SizedBox(height: 14),
               SizedBox(
