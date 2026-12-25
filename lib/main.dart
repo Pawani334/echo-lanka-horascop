@@ -15,6 +15,7 @@ import 'astrology_engine.dart';
 import 'community_chat.dart';
 import 'extra_views.dart';
 import 'firebase_options.dart';
+import 'girl_assistant.dart';
 import 'i18n.dart';
 import 'kendara_chart.dart';
 import 'place_search.dart';
@@ -1641,50 +1642,14 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               ],
             ),
           ),
-          // Cute Girl Guide Assistant Pop-up for Validation Errors
+          // Full-body Girl Guide Assistant Pop-up for Validation Errors (no box around her)
           if (_girlGuideMsg != null)
             Positioned(
-              left: 16,
-              bottom: 18,
-              child: Container(
-                width: isWide ? 340 : MediaQuery.of(context).size.width - 32,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xF218224A), Color(0xF20F1633)],
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFF5C451), width: 1.5),
-                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18)],
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(colors: [Color(0xFFFDE68A), Color(0xFFF472B6)]),
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      child: const Center(child: Text('👩‍🏫', style: TextStyle(fontSize: 26))),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _girlGuideMsg!,
-                        style: const TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFFF8FAFC)),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => setState(() => _girlGuideMsg = null),
-                      icon: const Icon(Icons.close, size: 18, color: Color(0xFFF5C451)),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
+              left: 12,
+              bottom: 12,
+              child: GirlAssistantOverlay(
+                message: _girlGuideMsg!,
+                onClose: () => setState(() => _girlGuideMsg = null),
               ),
             ),
           // Floating "Chat with Astrologer" button

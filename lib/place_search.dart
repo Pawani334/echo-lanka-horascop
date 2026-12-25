@@ -106,8 +106,9 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
           ));
         }
       }
-      // Targeted search for hospitals in the entered city/town (e.g., Mahiyangana)
+      // Targeted search for hospitals & Sri Lankan villages/towns
       final hospitalQueries = [
+        if (!q.contains(',')) '$q, Sri Lanka',
         '$q hospital',
         if (q.contains('මහියංගන') || q.toLowerCase().contains('mahiyang')) 'Mahiyangana hospital Sri Lanka',
       ];
@@ -148,12 +149,12 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       }
     } catch (_) {}
 
-    // Fallback/supplement with Photon worldwide geocoder if Nominatim returned few results
-    if (remote.length < 3) {
+    // Fallback/supplement with Photon worldwide geocoder
+    if (remote.length < 6) {
       try {
         final pUri = Uri.https('photon.komoot.io', '/api/', {
           'q': q,
-          'limit': '8',
+          'limit': '12',
         });
         final pResp = await http.get(pUri).timeout(const Duration(seconds: 4));
         if (pResp.statusCode == 200) {
