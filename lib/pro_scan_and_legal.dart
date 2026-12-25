@@ -392,8 +392,8 @@ void showLegalPolicyDialog(BuildContext context, AppLang l, String type) {
   if (type == 'terms') {
     title = I18n.t(l, 'legalTerms');
     body = l == AppLang.si
-        ? '1. Echo Lanka Horascop සේවාව NASA JPL ග්‍රහ දත්ත සහ සාම්ප්‍රදායික ශ්‍රී ලාංකික වෛදික ජ්‍යෝතිෂ්‍ය සිද්ධාන්ත මත පදනම්ව තොරතුරු සපයයි.\n\n2. මෙම ජ්‍යෝතිෂ්‍ය විග්‍රහයන් උපදේශාත්මක සහ සංස්කෘතික අරමුණු සඳහා පමණි. වෛද්‍ය, නීතිමය හෝ මූල්‍ය තීරණ සඳහා සුදුසුකම් ලත් වෘත්තිකයන්ගේ උපදෙස් ලබාගන්න.\n\n3. Community Chat තුළ 18+, දේශපාලන, අසභ්‍ය වචන හෝ ස්පෑම් ලින්ක් පළ කිරීම සපුරා තහනම් වේ.'
-        : '1. Echo Lanka Horascop provides astrological calculations powered by NASA JPL ephemeris data and traditional Sri Lankan Vedic principles.\n\n2. Interpretations are for informational and cultural guidance only and do not replace medical, legal, or financial advice.\n\n3. Posting 18+, political, abusive content, or unauthorized links in Community Chat is strictly prohibited.';
+        ? '1. Echo Lanka Horoscope සේවාව NASA JPL ග්‍රහ දත්ත සහ සාම්ප්‍රදායික ශ්‍රී ලාංකික වෛදික ජ්‍යෝතිෂ්‍ය සිද්ධාන්ත මත පදනම්ව තොරතුරු සපයයි.\n\n2. මෙම ජ්‍යෝතිෂ්‍ය විග්‍රහයන් උපදේශාත්මක සහ සංස්කෘතික අරමුණු සඳහා පමණි. වෛද්‍ය, නීතිමය හෝ මූල්‍ය තීරණ සඳහා සුදුසුකම් ලත් වෘත්තිකයන්ගේ උපදෙස් ලබාගන්න.\n\n3. Community Chat තුළ 18+, දේශපාලන, අසභ්‍ය වචන හෝ ස්පෑම් ලින්ක් පළ කිරීම සපුරා තහනම් වේ.'
+        : '1. Echo Lanka Horoscope provides astrological calculations powered by NASA JPL ephemeris data and traditional Sri Lankan Vedic principles.\n\n2. Interpretations are for informational and cultural guidance only and do not replace medical, legal, or financial advice.\n\n3. Posting 18+, political, abusive content, or unauthorized links in Community Chat is strictly prohibited.';
   } else if (type == 'privacy') {
     title = I18n.t(l, 'legalPrivacy');
     body = l == AppLang.si
@@ -402,8 +402,8 @@ void showLegalPolicyDialog(BuildContext context, AppLang l, String type) {
   } else {
     title = I18n.t(l, 'legalRefund');
     body = l == AppLang.si
-        ? '1. Echo Lanka Horascop හි මූලික කේන්දර, පොරොන්දම් සහ නැකැත් සේවා සම්පූර්ණයෙන්ම නොමිලේ ලබා දේ.\n\n2. යම් ගෙවන ලද PRO වාර්තාවක් හෝ සේවාවක් සඳහා තාක්ෂණික දෝෂයක් නිසා සේවාව නොලැබුණහොත්, දින 7ක් ඇතුළත සම්පූර්ණ මුදල් ආපසු ගෙවීම (100% Refund) සිදු කෙරේ.\n\n3. ඩිජිටල් වාර්තාවක් සාර්ථකව බාගත කිරීමෙන් පසු ආපසු ගෙවීම් සඳහා අපගේ සහාය කණ්ඩායම අමතන්න.'
-        : '1. Core horoscope, Porondam, and Panchanga services on Echo Lanka Horascop are provided free of charge.\n\n2. If a paid PRO feature or report fails due to a technical issue, a 100% refund is available within 7 days.\n\n3. Contact our support team with your transaction reference for refund assistance.';
+        ? '1. Echo Lanka Horoscope හි මූලික කේන්දර, පොරොන්දම් සහ නැකැත් සේවා සම්පූර්ණයෙන්ම නොමිලේ ලබා දේ.\n\n2. යම් ගෙවන ලද PRO වාර්තාවක් හෝ සේවාවක් සඳහා තාක්ෂණික දෝෂයක් නිසා සේවාව නොලැබුණහොත්, දින 7ක් ඇතුළත සම්පූර්ණ මුදල් ආපසු ගෙවීම (100% Refund) සිදු කෙරේ.\n\n3. ඩිජිටල් වාර්තාවක් සාර්ථකව බාගත කිරීමෙන් පසු ආපසු ගෙවීම් සඳහා අපගේ සහාය කණ්ඩායම අමතන්න.'
+        : '1. Core horoscope, Porondam, and Panchanga services on Echo Lanka Horoscope are provided free of charge.\n\n2. If a paid PRO feature or report fails due to a technical issue, a 100% refund is available within 7 days.\n\n3. Contact our support team with your transaction reference for refund assistance.';
   }
 
   showDialog(

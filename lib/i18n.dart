@@ -104,9 +104,9 @@ class I18n {
 
   static const Map<AppLang, Map<String, String>> _ui = {
     AppLang.si: {
-      'appTitle': 'Echo Lanka Horascop',
+      'appTitle': 'Echo Lanka Horoscope',
       'appSubtitle': 'NASA JPL Horizons ග්‍රහ දත්ත සහ ශ්‍රී ලාංකික වෛදික ජ්‍යෝතිෂ්‍ය විශ්ලේෂණය',
-      'loginWelcomeTitle': 'Echo Lanka Horascop වෙත සාදරයෙන් පිළිගනිමු',
+      'loginWelcomeTitle': 'Echo Lanka Horoscope වෙත සාදරයෙන් පිළිගනිමු',
       'loginWelcomeDesc': 'NASA JPL ග්‍රහ දත්ත ඇසුරෙන් ඔබේ කේන්දරය බැලීමට සහ Cloud හි සුරැකීමට Google ගිණුමෙන් පිවිසෙන්න.',
       'signInGoogle': 'Google ගිණුමෙන් පිවිසෙන්න',
       'signInFacebook': 'Facebook ගිණුමෙන් පිවිසෙන්න',
@@ -185,7 +185,7 @@ class I18n {
       'brideDetails': 'මනාලියගේ විස්තර (Bride)',
       'checkPorondamBtn': 'පොරොන්දම් ගැළපීම බලන්න',
       'porondamScore': 'මුළු පොරොන්දම් ලකුණු',
-      'rateAppTitle': 'ඇප් එක අගයන්න (Rate Echo Lanka Horascop)',
+      'rateAppTitle': 'ඇප් එක අගයන්න (Rate Echo Lanka Horoscope)',
       'rateThankYou': 'ඔබේ තරු අගය කිරීමට ස්තූතියි!',
       'submitRating': 'අගය කිරීම සුරකින්න',
       'ratingCommentHint': 'ඔබේ අදහස ලියන්න (විකල්ප)...',
@@ -246,9 +246,9 @@ class I18n {
       'legalRefund': 'ආපසු ගෙවීම (Refund Policy)',
     },
     AppLang.en: {
-      'appTitle': 'Echo Lanka Horascop',
+      'appTitle': 'Echo Lanka Horoscope',
       'appSubtitle': 'Real-Time NASA JPL Horizons Ephemeris & Sri Lankan Vedic Astrology',
-      'loginWelcomeTitle': 'Welcome to Echo Lanka Horascop',
+      'loginWelcomeTitle': 'Welcome to Echo Lanka Horoscope',
       'loginWelcomeDesc': 'Sign in with your Google account to generate NASA JPL Vedic horoscopes and save them to the cloud.',
       'signInGoogle': 'Sign in with Google',
       'signInFacebook': 'Sign in with Facebook',
@@ -327,7 +327,7 @@ class I18n {
       'brideDetails': 'Bride Details',
       'checkPorondamBtn': 'Check Porondam Compatibility',
       'porondamScore': 'Total Compatibility Score',
-      'rateAppTitle': 'Rate Echo Lanka Horascop',
+      'rateAppTitle': 'Rate Echo Lanka Horoscope',
       'rateThankYou': 'Thank you for your 5-star feedback!',
       'submitRating': 'Submit Rating',
       'ratingCommentHint': 'Write a short review (optional)...',
@@ -388,9 +388,9 @@ class I18n {
       'legalRefund': 'Return / Refund Policy',
     },
     AppLang.ta: {
-      'appTitle': 'Echo Lanka Horascop',
+      'appTitle': 'Echo Lanka Horoscope',
       'appSubtitle': 'NASA JPL Horizons கிரக தரவு & வேத ஜோதிட ஆய்வு',
-      'loginWelcomeTitle': 'Echo Lanka Horascop க்கு வரவேற்கிறோம்',
+      'loginWelcomeTitle': 'Echo Lanka Horoscope க்கு வரவேற்கிறோம்',
       'loginWelcomeDesc': 'NASA JPL தரவுகளுடன் உங்கள் ஜாதகத்தைக் கணிக்கவும் சேமிக்கவும் Google கணக்கின் மூலம் உள்நுழையவும்.',
       'signInGoogle': 'Google மூலம் உள்நுழையவும்',
       'signInFacebook': 'Facebook மூலம் உள்நுழையவும்',

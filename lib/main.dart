@@ -76,7 +76,7 @@ class _EchoLankaHorascopAppState extends State<EchoLankaHorascopApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Echo Lanka Horascop',
+      title: 'Echo Lanka Horoscope',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: const Color(0xFF070B19),
@@ -838,6 +838,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   String _updateApkUrl = 'https://pawani334.github.io/echo-lanka-horascop/downloads/echo-lanka-horascop.apk';
   String _updateVersionName = '';
   String _updateNotes = '';
+  String? _girlGuideMsg;
 
   AccountPlanState _plan = const AccountPlanState(type: 'individual', chartCount: 0);
 
@@ -1045,10 +1046,10 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                 children: [
                   Text(
                     l == AppLang.si
-                        ? 'ඉදිරියට යාමට කරුණාකර Echo Lanka Horascop ඇප් එක තරු වලින් අගයන්න (Rate).'
+                        ? 'ඉදිරියට යාමට කරුණාකර Echo Lanka Horoscope ඇප් එක තරු වලින් අගයන්න (Rate).'
                         : l == AppLang.ta
-                            ? 'தொடர Echo Lanka Horascop செயலியை மதிப்பிடவும்.'
-                            : 'Please rate Echo Lanka Horascop to continue.',
+                            ? 'தொடர Echo Lanka Horoscope செயலியை மதிப்பிடவும்.'
+                            : 'Please rate Echo Lanka Horoscope to continue.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                   ),
@@ -1221,12 +1222,31 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
 
     final dob = _dobCtrl.text.trim();
     final tob = _tobCtrl.text.trim();
-    if (dob.isEmpty || tob.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('කරුණාකර උපන් දිනය (YYYY-MM-DD) සහ උපන් වේලාව (HH:MM) ඇතුළත් කරන්න.')),
-      );
+    final dobOk = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dob);
+    final tobOk = RegExp(r'^\d{2}:\d{2}$').hasMatch(tob);
+    if (!dobOk || !tobOk) {
+      final l = widget.lang;
+      setState(() {
+        _girlGuideMsg = l == AppLang.si
+            ? 'හලෝ! 😊 ඔබ ඇතුළත් කළ උපන් දිනය හෝ වේලාව වැරදියි.\n\nනිවැරදි ආකාරය:\n• උපන් දිනය: 1995-08-21 (YYYY-MM-DD)\n• උපන් වේලාව: 07:30 (HH:MM)'
+            : l == AppLang.ta
+                ? 'வணக்கம்! 😊 பிறந்த திகதி அல்லது நேரம் தவறானது.\n\nசரியான வடிவம்:\n• திகதி: 1995-08-21 (YYYY-MM-DD)\n• நேரம்: 07:30 (HH:MM)'
+                : 'Hi! 😊 The Birth Date or Time format is invalid.\n\nCorrect format:\n• Date: 1995-08-21 (YYYY-MM-DD)\n• Time: 07:30 (HH:MM)';
+      });
       return;
     }
+    if (_placeCtrl.text.trim().isEmpty) {
+      final l = widget.lang;
+      setState(() {
+        _girlGuideMsg = l == AppLang.si
+            ? 'හලෝ! 😊 කරුණාකර උපන් ස්ථානය (උදා: Colombo, Kandy, Mahiyanganaya) ටයිප් කරන්න. එවිට අක්ෂාංශ/දේශාංශ ස්වයංක්‍රීයව ලැබේ!'
+            : l == AppLang.ta
+                ? 'வணக்கம்! 😊 தயவுசெய்து பிறந்த இடத்தை தட்டச்சு செய்யவும் (எ.கா: Colombo, Jaffna).'
+                : 'Hi! 😊 Please type your Birth Place (e.g. Colombo, London). Coordinates will auto-fill!';
+      });
+      return;
+    }
+    if (_girlGuideMsg != null) setState(() => _girlGuideMsg = null);
     setState(() => _loading = true);
     try {
       final lat = double.tryParse(_latCtrl.text.trim()) ?? 6.9271;
@@ -1549,8 +1569,19 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                     child: _buildNavSidebar(l),
                   ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(isWide ? 18 : 12, 16, isWide ? 18 : 12, 170),
+                  child: RefreshIndicator(
+                    color: const Color(0xFFF5C451),
+                    backgroundColor: const Color(0xFF101730),
+                    onRefresh: () async {
+                      await Future.wait([
+                        _loadSavedCharts(),
+                        _loadAccountPlan(),
+                        _checkHomeAppUpdate(),
+                      ]);
+                    },
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(isWide ? 18 : 12, 16, isWide ? 18 : 12, 170),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1180),
@@ -1606,35 +1637,54 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                     ),
                   ),
                 ),
+                ),
               ],
             ),
           ),
-          // Side Video Ad Pop-up (Right Side)
-          if (_showSideAd && isWide)
-            Positioned(
-              right: 16,
-              top: 100,
-              child: _buildVideoAdPopup(
-                l: l,
-                adIndex: _sideAdIdx,
-                width: 230,
-                height: 300,
-                onNext: () => setState(() => _sideAdIdx = (_sideAdIdx % 6) + 1),
-                onSkip: () => setState(() => _showSideAd = false),
-              ),
-            ),
-          // Bottom Video Ad Pop-up
-          if (_showBottomAd)
+          // Cute Girl Guide Assistant Pop-up for Validation Errors
+          if (_girlGuideMsg != null)
             Positioned(
               left: 16,
-              bottom: 14,
-              child: _buildVideoAdPopup(
-                l: l,
-                adIndex: _bottomAdIdx,
-                width: isWide ? 320 : MediaQuery.of(context).size.width - 32,
-                height: 160,
-                onNext: () => setState(() => _bottomAdIdx = (_bottomAdIdx % 6) + 1),
-                onSkip: () => setState(() => _showBottomAd = false),
+              bottom: 18,
+              child: Container(
+                width: isWide ? 340 : MediaQuery.of(context).size.width - 32,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xF218224A), Color(0xF20F1633)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFF5C451), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18)],
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(colors: [Color(0xFFFDE68A), Color(0xFFF472B6)]),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: const Center(child: Text('👩‍🏫', style: TextStyle(fontSize: 26))),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _girlGuideMsg!,
+                        style: const TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFFF8FAFC)),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(() => _girlGuideMsg = null),
+                      icon: const Icon(Icons.close, size: 18, color: Color(0xFFF5C451)),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
               ),
             ),
           // Floating "Chat with Astrologer" button
@@ -2104,9 +2154,9 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _field(I18n.t(l, 'latitude'), _latCtrl)),
+                  Expanded(child: _field('🔒 ${I18n.t(l, 'latitude')}', _latCtrl, readOnly: true)),
                   const SizedBox(width: 8),
-                  Expanded(child: _field(I18n.t(l, 'longitude'), _lonCtrl)),
+                  Expanded(child: _field('🔒 ${I18n.t(l, 'longitude')}', _lonCtrl, readOnly: true)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -2287,7 +2337,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl) {
+  Widget _field(String label, TextEditingController ctrl, {bool readOnly = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2295,6 +2345,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         const SizedBox(height: 5),
         TextField(
           controller: ctrl,
+          readOnly: readOnly,
           decoration: InputDecoration(
             filled: true,
             fillColor: const Color(0xBF070B19),
@@ -2781,7 +2832,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                     onPressed: () {
                       final appUrl = Uri.encodeComponent(PlatformHelper.getCurrentUrl());
                       final quote = Uri.encodeComponent(
-                        'Echo Lanka Horascop - NASA JPL Vedic Astrology, Porondam & Apala Remedies!',
+                        'Echo Lanka Horoscope - NASA JPL Vedic Astrology, Porondam & Apala Remedies!',
                       );
                       PlatformHelper.openUrl(
                         'https://www.facebook.com/sharer/sharer.php?u=$appUrl&quote=$quote',
@@ -2847,7 +2898,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     final l = widget.lang;
     final appUrl = PlatformHelper.getCurrentUrl();
     final shareText = Uri.encodeComponent(
-      'Echo Lanka Horascop - NASA JPL Vedic Astrology & Marriage Porondam! Check yours: $appUrl',
+      'Echo Lanka Horoscope - NASA JPL Vedic Astrology & Marriage Porondam! Check yours: $appUrl',
     );
     final encodedUrl = Uri.encodeComponent(appUrl);
 

@@ -188,8 +188,15 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
     }
 
     if (mounted) {
+      final combined = [...local, ...remote].take(14).toList();
+      if (combined.isNotEmpty) {
+        final top = combined.first;
+        widget.latCtrl.text = top.lat.toStringAsFixed(4);
+        widget.lonCtrl.text = top.lon.toStringAsFixed(4);
+        widget.tzCtrl?.text = top.tz.toString();
+      }
       setState(() {
-        _suggestions = [...local, ...remote].take(14).toList();
+        _suggestions = combined;
         _searching = false;
       });
     }
