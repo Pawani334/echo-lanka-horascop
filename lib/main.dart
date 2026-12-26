@@ -3572,9 +3572,8 @@ class _RatingSummaryWidgetState extends State<_RatingSummaryWidget> {
       final snap = await FirebaseFirestore.instance
           .collection('ratings')
           .orderBy('createdAt', descending: true)
-          .limit(50)
           .get()
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 8));
       for (final doc in snap.docs) {
         final d = doc.data();
         final s = (d['stars'] as num?)?.toInt() ?? 5;
@@ -3813,14 +3812,30 @@ class _LiveAppStatsRowState extends State<_LiveAppStatsRow> {
 
   Future<void> _loadStats() async {
     try {
-      final statDoc = await FirebaseFirestore.instance.collection('stats').doc('app').get().timeout(const Duration(seconds: 5));
+      final cached = PlatformHelper.getLocalStorage('echo_lanka_cached_stats');
+      if (cached != null && mounted) {
+        final m = jsonDecode(cached) as Map<String, dynamic>;
+        setState(() {
+          _downloads = (m['d'] as num?)?.toInt() ?? _downloads;
+          _users = (m['u'] as num?)?.toInt() ?? _users;
+          _charts = (m['c'] as num?)?.toInt() ?? _charts;
+        });
+      }
+    } catch (_) {}
+    try {
+      final results = await Future.wait([
+        FirebaseFirestore.instance.collection('stats').doc('app').get().timeout(const Duration(seconds: 6)),
+        FirebaseFirestore.instance.collection('users').count().get().timeout(const Duration(seconds: 6)),
+      ]);
+      final statDoc = results[0] as DocumentSnapshot<Map<String, dynamic>>;
+      final usersAgg = results[1] as AggregateQuerySnapshot;
       if (statDoc.exists) {
         final d = statDoc.data()!;
         _downloads = (d['androidDownloads'] as num?)?.toInt() ?? 0;
         _charts = (d['horoscopesGenerated'] as num?)?.toInt() ?? 0;
       }
-      final usersAgg = await FirebaseFirestore.instance.collection('users').count().get().timeout(const Duration(seconds: 5));
       _users = usersAgg.count ?? 0;
+      PlatformHelper.setLocalStorage('echo_lanka_cached_stats', jsonEncode({'d': _downloads, 'u': _users, 'c': _charts}));
       if (mounted) setState(() {});
     } catch (_) {}
   }
