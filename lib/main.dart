@@ -1185,17 +1185,56 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
             side: const BorderSide(color: Color(0xFFF5C451)),
           ),
           title: Text(
-            l == AppLang.si ? '⚠️ තනි ගිණුම් සීමාව අවසන් (3/3)' : '⚠️ Individual Account Limit Reached (3/3)',
+            l == AppLang.si
+                ? '⚠️ තනි ගිණුම් සීමාව අවසන් (${_plan.chartCount}/${_plan.maxIndividualCharts})'
+                : '⚠️ Individual Account Limit Reached (${_plan.chartCount}/${_plan.maxIndividualCharts})',
             style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: Text(
             l == AppLang.si
-                ? 'තනි ගිණුමකින් (Individual) උපරිම කේන්දර 3ක් පමණක් සෑදිය හැක. Unlimited කේන්දර සෑදීමට ව්‍යාපාරික ගිණුමකට (රු. 2,500/මස) මාරු වන්න.'
-                : 'Individual accounts allow a maximum of 3 horoscopes. Upgrade to a Business Account (Rs. 2,500/month) for unlimited horoscopes.',
+                ? 'තනි ගිණුමකින් නොමිලේ කේන්දර ${_plan.maxIndividualCharts}ක් සෑදිය හැක. තව කේන්දර 1ක් නොමිලේ ලබාගැනීමට WhatsApp Groups 5 + Facebook Groups 2ක Share කරන්න, නැතහොත් Unlimited කේන්දර සඳහා ව්‍යාපාරික ගිණුම (රු. 2,500/මස) ගන්න.'
+                : 'You have used ${_plan.maxIndividualCharts} free horoscopes. Share to 5 WhatsApp + 2 Facebook groups to unlock +1 free chart, or upgrade to Business (Rs. 2,500/mo) for unlimited.',
             style: const TextStyle(fontSize: 13.5, height: 1.5),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(I18n.t(l, 'closeBtn'))),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                showShareToUnlockChartDialog(
+                  context: context,
+                  lang: l,
+                  userId: uid,
+                  currentExtraCharts: _plan.extraCharts,
+                  onUnlockedOneChart: (nextExtra) {
+                    if (mounted) {
+                      setState(() {
+                        _plan = AccountPlanState(
+                          type: _plan.type,
+                          chartCount: _plan.chartCount,
+                          extraCharts: nextExtra,
+                          businessPaidAt: _plan.businessPaidAt,
+                        );
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l == AppLang.si
+                                ? '🎉 සුබ පැතුම්! තවත් කේන්දර 1ක් නොමිලේ සෑදීමට අවස්ථාව ලැබුණි!'
+                                : '🎉 +1 Free Horoscope Unlocked!',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF6EE7B7),
+                side: const BorderSide(color: Color(0xFF34D399)),
+              ),
+              child: Text(l == AppLang.si ? 'Share 7කින් +1 ගන්න' : 'Share 7 for +1 Free'),
+            ),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(ctx).pop();

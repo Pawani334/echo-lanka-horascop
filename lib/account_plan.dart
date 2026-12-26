@@ -7,11 +7,13 @@ import 'platform_helper.dart';
 class AccountPlanState {
   final String type; // 'individual' | 'business'
   final int chartCount;
+  final int extraCharts;
   final DateTime? businessPaidAt;
 
   const AccountPlanState({
     required this.type,
     required this.chartCount,
+    this.extraCharts = 0,
     this.businessPaidAt,
   });
 
@@ -29,7 +31,9 @@ class AccountPlanState {
     return rem < 0 ? 0 : rem;
   }
 
-  bool get isIndividualLimitReached => !isBusiness && chartCount >= 3;
+  int get maxIndividualCharts => 3 + extraCharts;
+
+  bool get isIndividualLimitReached => !isBusiness && chartCount >= maxIndividualCharts;
 }
 
 class AccountPlanService {
@@ -37,6 +41,7 @@ class AccountPlanService {
 
   static String _typeKey(String uid) => 'echo_lanka_acct_type_$uid';
   static String _countKey(String uid) => 'echo_lanka_chart_cnt_$uid';
+  static String _extraKey(String uid) => 'echo_lanka_extra_charts_$uid';
   static String _paidAtKey(String uid) => 'echo_lanka_biz_paid_at_$uid';
 
   static Future<AccountPlanState> load(String uid) async {
@@ -44,6 +49,7 @@ class AccountPlanService {
         PlatformHelper.getLocalStorage('echo_lanka_pending_account_type') ??
         'individual';
     var count = int.tryParse(PlatformHelper.getLocalStorage(_countKey(uid)) ?? '0') ?? 0;
+    var extra = int.tryParse(PlatformHelper.getLocalStorage(_extraKey(uid)) ?? '0') ?? 0;
     var paidStr = PlatformHelper.getLocalStorage(_paidAtKey(uid));
     DateTime? paidAt = paidStr != null ? DateTime.tryParse(paidStr) : null;
 
@@ -60,6 +66,10 @@ class AccountPlanService {
             count = data['chartCount'] as int;
             PlatformHelper.setLocalStorage(_countKey(uid), '$count');
           }
+          if (data['extraCharts'] is int && (data['extraCharts'] as int) > extra) {
+            extra = data['extraCharts'] as int;
+            PlatformHelper.setLocalStorage(_extraKey(uid), '$extra');
+          }
           final ts = data['businessPaidAt'];
           if (ts is Timestamp) {
             paidAt = ts.toDate();
@@ -69,7 +79,21 @@ class AccountPlanService {
       } catch (_) {}
     }
 
-    return AccountPlanState(type: type, chartCount: count, businessPaidAt: paidAt);
+    return AccountPlanState(type: type, chartCount: count, extraCharts: extra, businessPaidAt: paidAt);
+  }
+
+  static Future<int> grantExtraChart(String uid, int currentExtra) async {
+    final next = currentExtra + 1;
+    PlatformHelper.setLocalStorage(_extraKey(uid), '$next');
+    if (uid != 'guest') {
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).set(
+          {'extraCharts': next},
+          SetOptions(merge: true),
+        );
+      } catch (_) {}
+    }
+    return next;
   }
 
   static Future<void> setAccountType(String uid, String type) async {
@@ -277,4 +301,224 @@ Future<void> showBusinessPaymentDialog({
       ],
     ),
   );
+}
+
+Future<void> showShareToUnlockChartDialog({
+  required BuildContext context,
+  required AppLang lang,
+  required String userId,
+  required int currentExtraCharts,
+  required ValueChanged<int> onUnlockedOneChart,
+}) async {
+  await showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _ShareUnlockChartDialog(
+      lang: lang,
+      userId: userId,
+      currentExtraCharts: currentExtraCharts,
+      onUnlockedOneChart: onUnlockedOneChart,
+    ),
+  );
+}
+
+class _ShareUnlockChartDialog extends StatefulWidget {
+  final AppLang lang;
+  final String userId;
+  final int currentExtraCharts;
+  final ValueChanged<int> onUnlockedOneChart;
+
+  const _ShareUnlockChartDialog({
+    required this.lang,
+    required this.userId,
+    required this.currentExtraCharts,
+    required this.onUnlockedOneChart,
+  });
+
+  @override
+  State<_ShareUnlockChartDialog> createState() => _ShareUnlockChartDialogState();
+}
+
+class _ShareUnlockChartDialogState extends State<_ShareUnlockChartDialog> with WidgetsBindingObserver {
+  int _wa = 0;
+  int _fb = 0;
+  String? _pendingPlatform;
+  DateTime? _leftAt;
+  String? _statusMsg;
+  bool _statusIsError = false;
+
+  String get _waKey => 'echo_lanka_free_wa_${widget.userId}';
+  String get _fbKey => 'echo_lanka_free_fb_${widget.userId}';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _wa = int.tryParse(PlatformHelper.getLocalStorage(_waKey) ?? '0') ?? 0;
+    _fb = int.tryParse(PlatformHelper.getLocalStorage(_fbKey) ?? '0') ?? 0;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pendingPlatform != null && _leftAt != null) {
+      _verifyReturn();
+    }
+  }
+
+  Future<void> _verifyReturn() async {
+    final plat = _pendingPlatform;
+    final left = _leftAt;
+    _pendingPlatform = null;
+    _leftAt = null;
+    if (plat == null || left == null || !mounted) return;
+
+    final elapsedSec = DateTime.now().difference(left).inSeconds;
+    if (elapsedSec < 4) {
+      setState(() {
+        _statusIsError = true;
+        _statusMsg = widget.lang == AppLang.si
+            ? '❌ Share කිරීම සම්පූර්ණ වී නැත! කරුණාකර WhatsApp/Facebook Group එකට සැබවින්ම Share කර ආපසු එන්න.'
+            : '❌ Share was not completed! Please actually share to a group before returning.';
+      });
+      return;
+    }
+
+    setState(() {
+      _statusIsError = false;
+      if (plat == 'wa' && _wa < 5) {
+        _wa++;
+        PlatformHelper.setLocalStorage(_waKey, '$_wa');
+      } else if (plat == 'fb' && _fb < 2) {
+        _fb++;
+        PlatformHelper.setLocalStorage(_fbKey, '$_fb');
+      }
+      _statusMsg = widget.lang == AppLang.si
+          ? '✅ Share තහවුරු විය! (${_wa + _fb}/7)'
+          : '✅ Share verified! (${_wa + _fb}/7)';
+    });
+
+    if (_wa >= 5 && _fb >= 2) {
+      PlatformHelper.setLocalStorage(_waKey, '0');
+      PlatformHelper.setLocalStorage(_fbKey, '0');
+      final nextExtra = await AccountPlanService.grantExtraChart(widget.userId, widget.currentExtraCharts);
+      if (mounted) {
+        Navigator.of(context).pop();
+        widget.onUnlockedOneChart(nextExtra);
+      }
+    }
+  }
+
+  void _startShare(String platform, String url) {
+    setState(() {
+      _pendingPlatform = platform;
+      _leftAt = DateTime.now();
+      _statusIsError = false;
+      _statusMsg = widget.lang == AppLang.si
+          ? '⏳ Group එකට Share කර ආපසු ඇප් එකට එන්න (තහවුරු වෙමින් පවතී)...'
+          : '⏳ Complete sharing to the group and return to the app to verify...';
+    });
+    PlatformHelper.openUrl(url);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.lang;
+    final appUrl = PlatformHelper.getCurrentUrl();
+    final shareText = Uri.encodeComponent(
+      'Echo Lanka Horoscope - NASA JPL Vedic Astrology, Porondam & Echo Lanka Litha! Try free: $appUrl',
+    );
+    final encodedUrl = Uri.encodeComponent(appUrl);
+    final total = _wa + _fb;
+
+    return AlertDialog(
+      backgroundColor: const Color(0xFF101730),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFF5C451)),
+      ),
+      title: Text(
+        l == AppLang.si
+            ? '🎁 Share 7කින් තව කේන්දර 1ක් නොමිලේ ($total/7)'
+            : '🎁 Share 7 Times for +1 Free Chart ($total/7)',
+        style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 15.5, fontWeight: FontWeight.bold),
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l == AppLang.si
+                  ? 'තවත් එක් කේන්දරයක් නොමිලේ සෑදීමට WhatsApp Groups 5කට සහ Facebook Groups 2කට අනිවාර්යයෙන් Share කරන්න. සැබවින්ම Share කළ පසු පමණක් ගණනය වේ.'
+                  : 'Share to 5 WhatsApp Groups and 2 Facebook Groups to unlock +1 free horoscope. Each share is verified when you return.',
+              style: const TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFFCBD5E1)),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: _wa >= 5 ? null : () => _startShare('wa', 'https://api.whatsapp.com/send?text=$shareText'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _wa >= 5 ? const Color(0xFF137333) : const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              icon: const Icon(Icons.share, size: 18),
+              label: Text(
+                l == AppLang.si ? 'WhatsApp Groups ($_wa/5) ${_wa >= 5 ? "✔" : ""}' : 'WhatsApp Groups ($_wa/5)',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              onPressed: _fb >= 2 ? null : () => _startShare('fb', 'https://www.facebook.com/sharer/sharer.php?u=$encodedUrl'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _fb >= 2 ? const Color(0xFF137333) : const Color(0xFF1877F2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              icon: const Icon(Icons.facebook, size: 18),
+              label: Text(
+                l == AppLang.si ? 'Facebook Groups ($_fb/2) ${_fb >= 2 ? "✔" : ""}' : 'Facebook Groups ($_fb/2)',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (_pendingPlatform != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: _verifyReturn,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFFDE68A),
+                  side: const BorderSide(color: Color(0xFFF5C451)),
+                ),
+                child: Text(l == AppLang.si ? '✔ Share කළා — තහවුරු කරන්න' : '✔ I Shared — Verify Now'),
+              ),
+            ],
+            if (_statusMsg != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _statusMsg!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _statusIsError ? const Color(0xFFFECDD3) : const Color(0xFF6EE7B7),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(I18n.t(l, 'closeBtn'), style: const TextStyle(color: Color(0xFF94A3B8))),
+        ),
+      ],
+    );
+  }
 }
