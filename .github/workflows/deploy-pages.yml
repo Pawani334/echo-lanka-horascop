@@ -33,7 +33,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p build/web/downloads
-          flutter build apk --release --target-platform android-arm64 --split-debug-info=build/debug-info > build/web/downloads/apk-build.log 2>&1 || true
+          flutter build apk --release --target-platform android-arm64 --split-debug-info=build/debug-info > build/web/downloads/apk-build.log 2>&1
       - name: Bundle Android APK into Web downloads
         run: |
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then

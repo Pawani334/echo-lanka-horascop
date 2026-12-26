@@ -1,0 +1,6 @@
+-keep class com.example.echo_lanka_horascop_flutter.** { *; }
+-keep class io.flutter.** { *; }
+-dontwarn com.google.**
+-dontwarn io.flutter.**
+-dontwarn javax.**
+-dontwarn org.**
