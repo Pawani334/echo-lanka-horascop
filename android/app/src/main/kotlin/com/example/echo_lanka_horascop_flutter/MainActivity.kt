@@ -66,6 +66,24 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "echo_lanka/launcher")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "printHtml" -> {
+                        val title = call.argument<String>("title") ?: "Echo Lanka Horoscope"
+                        val html = call.argument<String>("html") ?: ""
+                        runOnUiThread {
+                            try {
+                                val wv = WebView(this)
+                                wv.webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        val printManager = getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+                                        val adapter = wv.createPrintDocumentAdapter(title)
+                                        printManager.print(title, adapter, android.print.PrintAttributes.Builder().build())
+                                    }
+                                }
+                                wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                            } catch (_: Throwable) {}
+                        }
+                        result.success(true)
+                    }
                     "openUrl" -> {
                         val url = call.argument<String>("url")
                         if (url != null) {

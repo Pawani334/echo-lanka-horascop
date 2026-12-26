@@ -19,6 +19,12 @@ class PlatformHelper {
 
   static void printPage() {}
 
+  static void printHtml(String title, String html) {
+    try {
+      _channel.invokeMethod('printHtml', {'title': title, 'html': html});
+    } catch (_) {}
+  }
+
   static String getCurrentUrl() => 'https://pawani334.github.io/echo-lanka-horascop/';
 
   static Future<bool> requestNotificationPermission() async {

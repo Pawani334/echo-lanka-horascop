@@ -29,6 +29,12 @@ class PlatformHelper {
     } catch (_) {}
   }
 
+  static void printHtml(String title, String html) {
+    try {
+      web.window.print();
+    } catch (_) {}
+  }
+
   static String getCurrentUrl() {
     try {
       return web.window.location.href;

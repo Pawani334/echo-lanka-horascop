@@ -18,6 +18,7 @@ import 'firebase_options.dart';
 import 'girl_assistant.dart';
 import 'i18n.dart';
 import 'kendara_chart.dart';
+import 'payhere_button.dart';
 import 'place_search.dart';
 import 'platform_helper.dart';
 import 'pro_scan_and_legal.dart';
@@ -2396,7 +2397,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                   OutlinedButton.icon(
                     onPressed: _handlePdfDownload,
                     icon: Icon(_pdfUnlocked ? Icons.picture_as_pdf : Icons.lock_outline, size: 16),
-                    label: Text('PDF (${_totalShares >= 10 && _pdfUnlocked ? "Unlocked" : "$_totalShares/10"})'),
+                    label: Text(_pdfUnlocked ? 'PDF (Unlocked)' : 'PDF (PayHere)'),
                   ),
                 ],
               ),
