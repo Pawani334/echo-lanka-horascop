@@ -1960,7 +1960,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                             ? (_plan.isBusinessExpired
                                 ? (l == AppLang.si ? 'ව්‍යාපාරික ගිණුම: කාලසීමාව අවසන්!' : 'Business Plan: Expired!')
                                 : (l == AppLang.si ? 'ව්‍යාපාරික ගිණුම (දින ${_plan.daysRemaining} ඉතිරිය)' : 'Business Plan (${_plan.daysRemaining} days left)'))
-                            : (l == AppLang.si ? 'තනි ගිණුම (${_plan.chartCount}/3 කේන්දර)' : 'Individual Plan (${_plan.chartCount}/3 Charts)'),
+                            : (l == AppLang.si ? 'තනි ගිණුම (${_plan.chartCount}/${_plan.maxIndividualCharts} කේන්දර)' : 'Individual Plan (${_plan.chartCount}/${_plan.maxIndividualCharts} Charts)'),
                       ),
                       onTap: () {
                         Navigator.of(ctx).pop();

@@ -31,7 +31,7 @@ class AccountPlanState {
     return rem < 0 ? 0 : rem;
   }
 
-  int get maxIndividualCharts => 3 + extraCharts;
+  int get maxIndividualCharts => 1 + extraCharts;
 
   bool get isIndividualLimitReached => !isBusiness && chartCount >= maxIndividualCharts;
 }
@@ -213,7 +213,7 @@ class AccountTypeSelectorCard extends StatelessWidget {
             option(
               'individual',
               l == AppLang.si ? '👤 තනි ගිණුම' : '👤 Individual',
-              l == AppLang.si ? 'උපරිම කේන්දර 3 (නොමිලේ)' : 'Max 3 Charts (Free)',
+              l == AppLang.si ? 'නොමිලේ කේන්දර 1' : '1 Free Chart',
             ),
             const SizedBox(width: 8),
             option(
