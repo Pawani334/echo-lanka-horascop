@@ -164,6 +164,9 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
         });
       }
     });
+    if (!kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkAppUpdate());
+    }
   }
 
   Future<void> _checkAppUpdate() async {
@@ -858,6 +861,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         if (!kIsWeb) {
           PlatformHelper.requestNotificationPermission();
         }
+        _checkHomeAppUpdate();
       }
     });
   }
@@ -1613,6 +1617,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                       await Future.wait([
                         _loadSavedCharts(),
                         _loadAccountPlan(),
+                        _checkHomeAppUpdate(),
                       ]);
                     },
                     child: SingleChildScrollView(
@@ -1864,12 +1869,43 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
         navItem(13, '🃏', 'navTarot'),
         const Divider(color: Color(0x1FFFFFFF), height: 24),
         navItem(14, '💬', 'navCommunity', badge: _unreadChatCount),
+        InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            _showUpdateAlertDialog(l);
+          },
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                const Text('🚀', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l == AppLang.si ? 'ඇප් අප්ඩේට්' : l == AppLang.ta ? 'செயலி புதுப்பிப்பு' : 'App Update',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Color(0xFFCBD5E1)),
+                  ),
+                ),
+                if (_hasAppUpdate)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildNotificationBell(AppLang l) {
-    final totalCount = _unreadChatCount + (_plan.isBusiness && _plan.isBusinessExpired ? 1 : 0);
+    final totalCount = _unreadChatCount + (_hasAppUpdate ? 1 : 0) + (_plan.isBusiness && _plan.isBusinessExpired ? 1 : 0);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1901,6 +1937,19 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
                           _activeTab = 14;
                           _unreadChatCount = 0;
                         });
+                      },
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: const Text('🚀', style: TextStyle(fontSize: 18)),
+                      title: Text(
+                        _hasAppUpdate
+                            ? (l == AppLang.si ? 'නව ඇප් අප්ඩේට් එකක් ඇත!' : 'New App Update Available!')
+                            : (l == AppLang.si ? 'ඇප් අප්ඩේට් නැත (නවතම අනුවාදය)' : 'App is up to date'),
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showUpdateAlertDialog(l);
                       },
                     ),
                     ListTile(
