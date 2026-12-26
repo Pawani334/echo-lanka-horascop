@@ -818,7 +818,7 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
   int _igShares = 0;
 
   int get _totalShares => _waShares + _fbShares + _ttShares + _xShares + _igShares;
-  bool get _pdfUnlocked => _waShares >= 4 && _fbShares >= 3 && _ttShares >= 3 && _totalShares >= 10;
+  bool _pdfUnlocked = PlatformHelper.getLocalStorage('echo_lanka_pdf_paid') == 'true';
   bool _remediesUnlocked = false;
   bool _rajaYogaUnlocked = false;
   double _selectedTz = 5.5;
