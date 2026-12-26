@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class GirlAssistantOverlay extends StatelessWidget {
+class GirlAssistantOverlay extends StatefulWidget {
   final String message;
   final VoidCallback onClose;
 
@@ -11,27 +11,68 @@ class GirlAssistantOverlay extends StatelessWidget {
   });
 
   @override
+  State<GirlAssistantOverlay> createState() => _GirlAssistantOverlayState();
+}
+
+class _GirlAssistantOverlayState extends State<GirlAssistantOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _floatY;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+    _floatY = Tween<double>(begin: 0.0, end: -6.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+    _scale = Tween<double>(begin: 0.985, end: 1.02).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final screenW = MediaQuery.of(context).size.width;
-    final bubbleMaxW = (screenW - 140).clamp(180.0, 290.0);
+    final bubbleMaxW = (screenW - 150).clamp(180.0, 290.0);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Full-body Girl Illustration (no box around her)
-        SizedBox(
-          width: 96,
-          height: 190,
-          child: CustomPaint(
-            painter: _FullGirlPainter(),
+        // Live animated transparent 3D Girl image (no box around her)
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, _floatY.value),
+            child: Transform.scale(
+              scale: _scale.value,
+              alignment: Alignment.bottomCenter,
+              child: child,
+            ),
+          ),
+          child: Image.asset(
+            'assets/girl_assistant.png',
+            width: 112,
+            height: 195,
+            fit: BoxFit.contain,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         // Speech bubble
         Container(
           constraints: BoxConstraints(maxWidth: bubbleMaxW),
-          margin: const EdgeInsets.only(bottom: 70),
+          margin: const EdgeInsets.only(bottom: 72),
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           decoration: BoxDecoration(
             color: const Color(0xF5141C3B),
@@ -50,13 +91,13 @@ class GirlAssistantOverlay extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  message,
+                  widget.message,
                   style: const TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFFF8FAFC)),
                 ),
               ),
               const SizedBox(width: 6),
               InkWell(
-                onTap: onClose,
+                onTap: widget.onClose,
                 child: const Icon(Icons.close, size: 17, color: Color(0xFFF5C451)),
               ),
             ],
@@ -65,135 +106,4 @@ class GirlAssistantOverlay extends StatelessWidget {
       ],
     );
   }
-}
-
-class _FullGirlPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w * 0.5;
-
-    final hairPaint = Paint()..color = const Color(0xFF1A1423);
-    final skinPaint = Paint()..color = const Color(0xFFF2B89B);
-    final dressPaint = Paint()..color = const Color(0xFFD81B60);
-    final goldPaint = Paint()..color = const Color(0xFFF5C451);
-    final shoePaint = Paint()..color = const Color(0xFF3E2723);
-
-    // Back long hair
-    final backHair = Path()
-      ..moveTo(cx - 20, h * 0.14)
-      ..quadraticBezierTo(cx - 27, h * 0.36, cx - 22, h * 0.48)
-      ..lineTo(cx + 22, h * 0.48)
-      ..quadraticBezierTo(cx + 27, h * 0.36, cx + 20, h * 0.14)
-      ..close();
-    canvas.drawPath(backHair, hairPaint);
-
-    // Legs
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(cx - 12, h * 0.72, 8, h * 0.22), const Radius.circular(4)),
-      skinPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(cx + 4, h * 0.72, 8, h * 0.22), const Radius.circular(4)),
-      skinPaint,
-    );
-
-    // Shoes
-    canvas.drawOval(Rect.fromLTWH(cx - 14, h * 0.92, 12, 7), shoePaint);
-    canvas.drawOval(Rect.fromLTWH(cx + 3, h * 0.92, 12, 7), shoePaint);
-
-    // Skirt / Saree lower drape
-    final skirt = Path()
-      ..moveTo(cx - 14, h * 0.45)
-      ..lineTo(cx + 14, h * 0.45)
-      ..lineTo(cx + 26, h * 0.76)
-      ..lineTo(cx - 26, h * 0.76)
-      ..close();
-    canvas.drawPath(skirt, dressPaint);
-
-    // Gold border on skirt
-    canvas.drawRect(Rect.fromLTWH(cx - 24, h * 0.73, 48, 4), goldPaint);
-
-    // Torso / Blouse
-    final torso = Path()
-      ..moveTo(cx - 15, h * 0.29)
-      ..lineTo(cx + 15, h * 0.29)
-      ..lineTo(cx + 13, h * 0.46)
-      ..lineTo(cx - 13, h * 0.46)
-      ..close();
-    canvas.drawPath(torso, dressPaint);
-
-    // Golden Saree Sash (Osariya Pallu)
-    final sash = Path()
-      ..moveTo(cx - 15, h * 0.29)
-      ..lineTo(cx - 6, h * 0.29)
-      ..lineTo(cx + 14, h * 0.46)
-      ..lineTo(cx + 5, h * 0.46)
-      ..close();
-    canvas.drawPath(sash, goldPaint);
-
-    // Left arm (resting)
-    canvas.drawLine(
-      Offset(cx - 15, h * 0.31),
-      Offset(cx - 23, h * 0.49),
-      Paint()
-        ..color = const Color(0xFFF2B89B)
-        ..strokeWidth = 6.5
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Right arm (pointing toward speech bubble)
-    canvas.drawLine(
-      Offset(cx + 15, h * 0.31),
-      Offset(cx + 31, h * 0.24),
-      Paint()
-        ..color = const Color(0xFFF2B89B)
-        ..strokeWidth = 6.5
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Neck
-    canvas.drawRect(Rect.fromLTWH(cx - 4, h * 0.24, 8, 12), skinPaint);
-
-    // Head
-    canvas.drawCircle(Offset(cx, h * 0.16), 17, skinPaint);
-
-    // Top hair & bangs
-    final topHair = Path()
-      ..moveTo(cx - 18, h * 0.16)
-      ..quadraticBezierTo(cx - 16, h * 0.04, cx, h * 0.05)
-      ..quadraticBezierTo(cx + 16, h * 0.04, cx + 18, h * 0.16)
-      ..quadraticBezierTo(cx + 8, h * 0.10, cx, h * 0.11)
-      ..quadraticBezierTo(cx - 8, h * 0.10, cx - 18, h * 0.16)
-      ..close();
-    canvas.drawPath(topHair, hairPaint);
-
-    // Hair flower
-    canvas.drawCircle(Offset(cx + 14, h * 0.10), 4.5, goldPaint);
-
-    // Eyes
-    final eyePaint = Paint()..color = const Color(0xFF1E1B2E);
-    canvas.drawCircle(Offset(cx - 6, h * 0.155), 2.1, eyePaint);
-    canvas.drawCircle(Offset(cx + 6, h * 0.155), 2.1, eyePaint);
-
-    // Bindi
-    canvas.drawCircle(Offset(cx, h * 0.13), 1.5, Paint()..color = const Color(0xFFD81B60));
-
-    // Smile
-    final smile = Path()
-      ..moveTo(cx - 5, h * 0.195)
-      ..quadraticBezierTo(cx, h * 0.225, cx + 5, h * 0.195);
-    canvas.drawPath(
-      smile,
-      Paint()
-        ..color = const Color(0xFF880E4F)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
