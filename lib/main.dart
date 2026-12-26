@@ -2856,145 +2856,98 @@ class _HoroscopeHomeScreenState extends State<HoroscopeHomeScreen> {
     );
   }
 
-  void _handlePdfDownload() {
-    if (_pdfUnlocked) {
+  void _exportKendaraPdf() {
+    final c = _chart;
+    if (c == null) {
       PlatformHelper.printPage();
       return;
     }
     final l = widget.lang;
-    final appUrl = PlatformHelper.getCurrentUrl();
-    final shareText = Uri.encodeComponent(
-      'Echo Lanka Horoscope - NASA JPL Vedic Astrology & Marriage Porondam! Check yours: $appUrl',
-    );
-    final encodedUrl = Uri.encodeComponent(appUrl);
+    final lagnaName = I18n.rashis[c.lagna.rashiIdx][l.name] ?? '';
+    final pagesHtml = c.tenPageReport
+        .map((p) => '<h3>${p.title[l] ?? ''}</h3><p>${(p.body[l] ?? '').replaceAll('\n', '<br/>')}</p>')
+        .join('<hr/>');
+    final html = '''
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+  body { font-family: sans-serif; padding: 24px; color: #111827; line-height: 1.6; }
+  h1 { color: #92400e; border-bottom: 2px solid #f59e0b; padding-bottom: 8px; }
+  h3 { color: #1e3a8a; margin-top: 18px; }
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 14px 0; }
+</style>
+</head>
+<body>
+  <h1>Echo Lanka Horoscope — ${c.name}</h1>
+  <p><strong>DOB:</strong> ${c.dob} | <strong>TOB:</strong> ${c.tob} | <strong>Place:</strong> ${c.placeName}</p>
+  <p><strong>Lagna:</strong> $lagnaName (${c.lagna.degFormatted}) | <strong>Ayanamsa:</strong> ${c.ayanamsa}</p>
+  <hr/>
+  $pagesHtml
+</body>
+</html>
+''';
+    PlatformHelper.printHtml('Echo_Lanka_Horoscope_${c.name}', html);
+  }
 
+  void _handlePdfDownload() {
+    if (_pdfUnlocked) {
+      _exportKendaraPdf();
+      return;
+    }
+    final l = widget.lang;
     showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          void triggerShare(String platform, String url) {
-            PlatformHelper.openUrl(url);
-            setState(() {
-              if (platform == 'wa') _waShares++;
-              if (platform == 'fb') _fbShares++;
-              if (platform == 'tt') _ttShares++;
-              if (platform == 'x') _xShares++;
-              if (platform == 'ig') _igShares++;
-            });
-            _saveShareCounts();
-            setDialogState(() {});
-          }
-
-          Widget shareTile(String label, int count, int target, Color color, VoidCallback onTap) {
-            final done = count >= target;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ElevatedButton(
-                onPressed: onTap,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: done ? const Color(0x3334D399) : color.withValues(alpha: 0.2),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: done ? const Color(0xFF34D399) : color),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text(
-                      target > 0 ? '${count.clamp(0, target)}/$target ${done ? "✔" : ""}' : '$count',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: done ? const Color(0xFF6EE7B7) : const Color(0xFFFDE68A),
-                      ),
-                    ),
-                  ],
-                ),
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101730),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0x55F5C451)),
+        ),
+        title: Text(
+          l == AppLang.si
+              ? '📄 කේන්දරය PDF ලෙස බාගන්න'
+              : l == AppLang.ta
+                  ? '📄 ஜாதகத்தை PDF ஆகப் பதிவிறக்கவும்'
+                  : '📄 Download Horoscope PDF',
+          style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16.5, fontWeight: FontWeight.bold),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l == AppLang.si
+                    ? 'සම්පූර්ණ පිටු 10 කේන්දර වාර්තාව PDF ලෙස බාගැනීමට PayHere හරහා ගෙවීම සිදු කරන්න. ගෙවීම අවසන් වූ වහාම PDF එක ස්වයංක්‍රීයව බාගත වේ.'
+                    : 'Pay via PayHere to unlock and download your complete 10-page Horoscope PDF. Download starts automatically after payment.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFFE2E8F0)),
               ),
-            );
-          }
-
-          return AlertDialog(
-            backgroundColor: const Color(0xFF101730),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: Color(0x47F5C451)),
-            ),
-            title: Text(
-              '🔒 ${I18n.t(l, 'shareUnlockTitle')}',
-              style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 16.5, fontWeight: FontWeight.bold),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(I18n.t(l, 'shareUnlockDesc'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8))),
-                  const SizedBox(height: 14),
-                  shareTile(
-                    I18n.t(l, 'shareWhatsApp'),
-                    _waShares,
-                    4,
-                    const Color(0xFF25D366),
-                    () => triggerShare('wa', 'https://wa.me/?text=$shareText'),
-                  ),
-                  shareTile(
-                    I18n.t(l, 'shareFacebook'),
-                    _fbShares,
-                    3,
-                    const Color(0xFF1877F2),
-                    () => triggerShare('fb', 'https://www.facebook.com/sharer/sharer.php?u=$encodedUrl'),
-                  ),
-                  shareTile(
-                    I18n.t(l, 'shareTikTok'),
-                    _ttShares,
-                    3,
-                    const Color(0xFFEE1D52),
-                    () => triggerShare('tt', 'https://www.tiktok.com/'),
-                  ),
-                  shareTile(
-                    I18n.t(l, 'shareX'),
-                    _xShares,
-                    0,
-                    const Color(0xFF38BDF8),
-                    () => triggerShare('x', 'https://twitter.com/intent/tweet?text=$shareText'),
-                  ),
-                  shareTile(
-                    I18n.t(l, 'shareInstagram'),
-                    _igShares,
-                    0,
-                    const Color(0xFFE1306C),
-                    () => triggerShare('ig', 'https://www.instagram.com/'),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(I18n.t(l, 'closeBtn')),
-              ),
-              ElevatedButton.icon(
-                onPressed: _pdfUnlocked
-                    ? () {
-                        Navigator.of(ctx).pop();
-                        PlatformHelper.printPage();
-                      }
-                    : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF5C451),
-                  foregroundColor: const Color(0xFF090D1E),
-                ),
-                icon: const Icon(Icons.picture_as_pdf, size: 16),
-                label: Text(I18n.t(l, 'downloadPdfNow')),
+              const SizedBox(height: 16),
+              PayHereButtonWidget(
+                payUrl: 'https://sandbox.payhere.lk/pay/o564974ad',
+                buttonLabel: l == AppLang.si ? 'Pay & Download PDF' : 'Pay & Download PDF via PayHere',
+                onPaymentCompleted: () {
+                  PlatformHelper.setLocalStorage('echo_lanka_pdf_paid', 'true');
+                  if (mounted) setState(() => _pdfUnlocked = true);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  _exportKendaraPdf();
+                },
               ),
             ],
-          );
-        },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(I18n.t(l, 'closeBtn')),
+          ),
+        ],
       ),
     );
   }
-
   Widget _buildModeTabs(AppLang l) {
     Widget tabBtn(int idx, IconData icon, String label) {
       final active = _activeTab == idx;
