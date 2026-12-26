@@ -146,7 +146,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   DateTime _now = DateTime.now();
   late DailyAstroSummary _daily;
 
-  static const int _currentAppVersionCode = 8;
+  static const int _currentAppVersionCode = 9;
   String _selectedAccountType =
       PlatformHelper.getLocalStorage('echo_lanka_pending_account_type') ?? 'individual';
 
